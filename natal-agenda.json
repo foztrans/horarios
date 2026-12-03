@@ -1,0 +1,20 @@
+{
+  "ativo": false,
+  "linha": "101,102",
+  "inicio": "19:20",
+  "fim": "23:00",
+  "periodo": {
+    "de": "2026-12-03",
+    "ate": "2026-12-24",
+    "exceto": [
+      "2026-12-06",
+      "2026-12-13",
+      "2026-12-20"
+    ]
+  },
+  "dias": [],
+  "msgAntes": "",
+  "msgFim": "",
+  "faixa": "Siga o ônibus do Papai Noel em tempo real",
+  "_leia": "Segunda a sábado de 03/12 a 24/12 (domingos em exceto). Dia sem passeio: acrescente em exceto. Horário diferente num dia: em dias, ex.: {\"data\":\"2026-12-24\",\"fim\":\"21:00\"}. ativo:false desliga a página e a faixa do app."
+}
