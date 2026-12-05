@@ -1,24 +1,41 @@
 {
   "ativo": false,
-  "linha": "103",
-  "inicio": "19:00",
-  "fim": "23:00",
+  "linha": "101-102",
+  "inicio": "18:50",
+  "fim": "25:20",
   "periodo": {
-    "de": "2026-12-04",
+    "de": "2026-12-03",
     "ate": "2026-12-24",
     "exceto": [
       "2026-12-06",
       "2026-12-13",
-      "2026-12-20"
+      "2026-12-20",
+      "2026-12-25"
     ]
   },
   "dias": [
-    { "data": "2026-12-04", "linha": "103" },
-    { "data": "2026-12-05", "linha": "105" },
-    { "data": "2026-12-07", "linha": "116" }
+    { "data": "2026-12-03", "linha": "101-102", "inicio": "18:50", "fim": "25:20" },
+    { "data": "2026-12-04", "linha": "103", "inicio": "18:55", "fim": "24:00" },
+    { "data": "2026-12-05", "linha": "105", "inicio": "19:40", "fim": "25:20" },
+    { "data": "2026-12-07", "linha": "116", "inicio": "18:20", "fim": "24:40" },
+    { "data": "2026-12-08", "linha": "200", "inicio": "18:53", "fim": "25:00" },
+    { "data": "2026-12-09", "linha": "225", "inicio": "18:50", "fim": "24:30" },
+    { "data": "2026-12-10", "linha": "250", "inicio": "18:20", "fim": "24:30" },
+    { "data": "2026-12-11", "linha": "310", "inicio": "18:50", "fim": "24:50" },
+    { "data": "2026-12-12", "linha": "315", "inicio": "19:00", "fim": "24:30" },
+    { "data": "2026-12-14", "linha": "320", "inicio": "19:15", "fim": "25:30" },
+    { "data": "2026-12-15", "linha": "325", "inicio": "18:40", "fim": "24:30" },
+    { "data": "2026-12-16", "linha": "335", "inicio": "18:55", "fim": "25:10" },
+    { "data": "2026-12-17", "linha": "380", "inicio": "19:20", "fim": "25:00" },
+    { "data": "2026-12-18", "linha": "40", "inicio": "18:50", "fim": "25:15" },
+    { "data": "2026-12-19", "linha": "117", "inicio": "18:35", "fim": "24:50" },
+    { "data": "2026-12-21", "linha": "120", "inicio": "18:40", "fim": "24:45" },
+    { "data": "2026-12-22", "linha": "335", "inicio": "18:55", "fim": "25:10" },
+    { "data": "2026-12-23", "linha": "10", "inicio": "18:15", "fim": "24:20" },
+    { "data": "2026-12-24", "linha": "50", "inicio": "19:00", "fim": "24:50" }
   ],
   "msgAntes": "",
   "msgFim": "",
   "faixa": "Siga o ônibus do Papai Noel em tempo real",
-  "_leia": "Segunda a sábado de 04/12 a 24/12 (domingos em exceto). Dia sem passeio: acrescente em exceto. Horário diferente num dia: em dias, ex.: {\"data\":\"2026-12-24\",\"fim\":\"21:00\"}. ativo:false desliga a página e a faixa do app."
+  "_leia": "Programação conforme a escala oficial de 2026. Dias sem passeio: domingos e 25/12. Os horários finais após a meia-noite estão no formato da tabela oficial."
 }
