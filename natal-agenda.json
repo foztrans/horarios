@@ -130,29 +130,84 @@
       "fim": "24:50"
     }
   ],
-  "enfeites": [
-    {
-      "tipo": "arvore",
-      "lat": -25.49512,
-      "lon": -54.57477,
-      "nome": "Gramadão"
-    },
-    {
-      "tipo": "soldado",
-      "lat": -25.4953,
-      "lon": -54.5735,
-      "nome": "Gramadão"
-    },
-    {
-      "tipo": "arvore",
-      "lat": null,
-      "lon": null,
-      "nome": "Praça da Paz — preencha lat e lon"
-    }
-  ],
+  "enfeites": [],
   "msgAntes": "",
   "msgFim": "",
   "faixa": "Siga o ônibus do Papai Noel em tempo real",
-  "_leia": "ativo: liga/desliga tudo. noApp: true = gorro no ônibus de Natal também no app principal (mapa da linha). Horários depois da meia-noite como na tabela (25:20 = 1h20). Dias sem passeio: domingos e 25/12. enfeites: tipo arvore, soldado, presente ou estrela; lat/lon do Google Maps (tocar e segurar no lugar). enfeitesKml: nome do arquivo KML com os pontos de Natal (Google My Maps → Exportar para KML), na mesma pasta do GitHub; o tipo vem do nome do ponto (soldado, presente, estrela; o resto vira árvore).",
-  "enfeitesKml": "natal-pontos.kml"
+  "_leia": "ativo: liga/desliga tudo. noApp: true = imagem do ônibus de Natal no app principal (mapa da linha). Horários depois da meia-noite como na tabela (25:20 = 1h20). Dias sem passeio: domingos e 25/12. areas: lugares preenchidos com enfeites (itens: arvore, arvoreGrande, soldado, presente, estrela, circo); o polígono veio do KML do Google My Maps. enfeites: pontos avulsos {tipo, lat, lon, nome}. enfeitesKml: opcional, nome de um arquivo KML na mesma pasta (pontos viram enfeites; polígonos viram áreas, com os itens da área de mesmo nome).",
+  "enfeitesKml": "",
+  "areas": [
+    {
+      "nome": "Gramadão",
+      "itens": [
+        "arvoreGrande",
+        "circo",
+        "circo",
+        "circo"
+      ],
+      "poligono": [
+        [
+          -25.497209,
+          -54.5771456
+        ],
+        [
+          -25.4972477,
+          -54.5757122
+        ],
+        [
+          -25.4951327,
+          -54.5756693
+        ],
+        [
+          -25.4952257,
+          -54.5771112
+        ]
+      ]
+    },
+    {
+      "nome": "Praça da Paz",
+      "itens": [
+        "arvoreGrande",
+        "soldado",
+        "soldado",
+        "arvore",
+        "soldado",
+        "presente"
+      ],
+      "poligono": [
+        [
+          -25.5459722,
+          -54.5884821
+        ],
+        [
+          -25.5457476,
+          -54.5876667
+        ],
+        [
+          -25.5452752,
+          -54.5878084
+        ],
+        [
+          -25.5448609,
+          -54.587877
+        ],
+        [
+          -25.5444311,
+          -54.5878126
+        ],
+        [
+          -25.5441794,
+          -54.5880444
+        ],
+        [
+          -25.5446905,
+          -54.5883276
+        ],
+        [
+          -25.5453333,
+          -54.5886323
+        ]
+      ]
+    }
+  ]
 }
