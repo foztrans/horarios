@@ -1,5 +1,6 @@
 {
   "ativo": true,
+  "noApp": true,
   "linha": "101-102",
   "inicio": "18:50",
   "fim": "25:20",
@@ -14,28 +15,144 @@
     ]
   },
   "dias": [
-    { "data": "2026-12-03", "linha": "101-102", "inicio": "18:50", "fim": "25:20" },
-    { "data": "2026-12-04", "linha": "103", "inicio": "18:55", "fim": "24:00" },
-    { "data": "2026-12-05", "linha": "105", "inicio": "19:40", "fim": "25:20" },
-    { "data": "2026-12-07", "linha": "116", "inicio": "18:20", "fim": "24:40" },
-    { "data": "2026-12-08", "linha": "200", "inicio": "18:53", "fim": "25:00" },
-    { "data": "2026-12-09", "linha": "225", "inicio": "18:50", "fim": "24:30" },
-    { "data": "2026-12-10", "linha": "250", "inicio": "18:20", "fim": "24:30" },
-    { "data": "2026-12-11", "linha": "310", "inicio": "18:50", "fim": "24:50" },
-    { "data": "2026-12-12", "linha": "315", "inicio": "19:00", "fim": "24:30" },
-    { "data": "2026-12-14", "linha": "320", "inicio": "19:15", "fim": "25:30" },
-    { "data": "2026-12-15", "linha": "325", "inicio": "18:40", "fim": "24:30" },
-    { "data": "2026-12-16", "linha": "335", "inicio": "18:55", "fim": "25:10" },
-    { "data": "2026-12-17", "linha": "380", "inicio": "19:20", "fim": "25:00" },
-    { "data": "2026-12-18", "linha": "40", "inicio": "18:50", "fim": "25:15" },
-    { "data": "2026-12-19", "linha": "117", "inicio": "18:35", "fim": "24:50" },
-    { "data": "2026-12-21", "linha": "120", "inicio": "18:40", "fim": "24:45" },
-    { "data": "2026-12-22", "linha": "335", "inicio": "18:55", "fim": "25:10" },
-    { "data": "2026-12-23", "linha": "10", "inicio": "18:15", "fim": "24:20" },
-    { "data": "2026-12-24", "linha": "50", "inicio": "19:00", "fim": "24:50" }
+    {
+      "data": "2026-12-03",
+      "linha": "101-102",
+      "inicio": "18:50",
+      "fim": "25:20"
+    },
+    {
+      "data": "2026-12-04",
+      "linha": "103",
+      "inicio": "18:55",
+      "fim": "24:00"
+    },
+    {
+      "data": "2026-12-05",
+      "linha": "105",
+      "inicio": "19:40",
+      "fim": "25:20"
+    },
+    {
+      "data": "2026-12-07",
+      "linha": "116",
+      "inicio": "18:20",
+      "fim": "24:40"
+    },
+    {
+      "data": "2026-12-08",
+      "linha": "200",
+      "inicio": "18:53",
+      "fim": "25:00"
+    },
+    {
+      "data": "2026-12-09",
+      "linha": "225",
+      "inicio": "18:50",
+      "fim": "24:30"
+    },
+    {
+      "data": "2026-12-10",
+      "linha": "250",
+      "inicio": "18:20",
+      "fim": "24:30"
+    },
+    {
+      "data": "2026-12-11",
+      "linha": "310",
+      "inicio": "18:50",
+      "fim": "24:50"
+    },
+    {
+      "data": "2026-12-12",
+      "linha": "315",
+      "inicio": "19:00",
+      "fim": "24:30"
+    },
+    {
+      "data": "2026-12-14",
+      "linha": "320",
+      "inicio": "19:15",
+      "fim": "25:30"
+    },
+    {
+      "data": "2026-12-15",
+      "linha": "325",
+      "inicio": "18:40",
+      "fim": "24:30"
+    },
+    {
+      "data": "2026-12-16",
+      "linha": "335",
+      "inicio": "18:55",
+      "fim": "25:10"
+    },
+    {
+      "data": "2026-12-17",
+      "linha": "380",
+      "inicio": "19:20",
+      "fim": "25:00"
+    },
+    {
+      "data": "2026-12-18",
+      "linha": "40",
+      "inicio": "18:50",
+      "fim": "25:15"
+    },
+    {
+      "data": "2026-12-19",
+      "linha": "117",
+      "inicio": "18:35",
+      "fim": "24:50"
+    },
+    {
+      "data": "2026-12-21",
+      "linha": "120",
+      "inicio": "18:40",
+      "fim": "24:45"
+    },
+    {
+      "data": "2026-12-22",
+      "linha": "335",
+      "inicio": "18:55",
+      "fim": "25:10"
+    },
+    {
+      "data": "2026-12-23",
+      "linha": "10",
+      "inicio": "18:15",
+      "fim": "24:20"
+    },
+    {
+      "data": "2026-12-24",
+      "linha": "50",
+      "inicio": "19:00",
+      "fim": "24:50"
+    }
+  ],
+  "enfeites": [
+    {
+      "tipo": "arvore",
+      "lat": -25.49512,
+      "lon": -54.57477,
+      "nome": "Gramadão"
+    },
+    {
+      "tipo": "soldado",
+      "lat": -25.4953,
+      "lon": -54.5735,
+      "nome": "Gramadão"
+    },
+    {
+      "tipo": "arvore",
+      "lat": null,
+      "lon": null,
+      "nome": "Praça da Paz — preencha lat e lon"
+    }
   ],
   "msgAntes": "",
   "msgFim": "",
   "faixa": "Siga o ônibus do Papai Noel em tempo real",
-  "_leia": "Programação conforme a escala oficial de 2026. Dias sem passeio: domingos e 25/12. Os horários finais após a meia-noite estão no formato da tabela oficial."
+  "_leia": "ativo: liga/desliga tudo. noApp: true = gorro no ônibus de Natal também no app principal (mapa da linha). Horários depois da meia-noite como na tabela (25:20 = 1h20). Dias sem passeio: domingos e 25/12. enfeites: tipo arvore, soldado, presente ou estrela; lat/lon do Google Maps (tocar e segurar no lugar). enfeitesKml: nome do arquivo KML com os pontos de Natal (Google My Maps → Exportar para KML), na mesma pasta do GitHub; o tipo vem do nome do ponto (soldado, presente, estrela; o resto vira árvore).",
+  "enfeitesKml": "natal-pontos.kml"
 }
