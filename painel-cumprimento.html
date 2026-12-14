@@ -1,0 +1,853 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Cumprimento de viagens — FOZTRANS</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap">
+<style>
+/* required styles */
+
+.leaflet-pane,
+.leaflet-tile,
+.leaflet-marker-icon,
+.leaflet-marker-shadow,
+.leaflet-tile-container,
+.leaflet-pane > svg,
+.leaflet-pane > canvas,
+.leaflet-zoom-box,
+.leaflet-image-layer,
+.leaflet-layer {
+	position: absolute;
+	left: 0;
+	top: 0;
+	}
+.leaflet-container {
+	overflow: hidden;
+	}
+.leaflet-tile,
+.leaflet-marker-icon,
+.leaflet-marker-shadow {
+	-webkit-user-select: none;
+	   -moz-user-select: none;
+	        user-select: none;
+	  -webkit-user-drag: none;
+	}
+/* Prevents IE11 from highlighting tiles in blue */
+.leaflet-tile::selection {
+	background: transparent;
+}
+/* Safari renders non-retina tile on retina better with this, but Chrome is worse */
+.leaflet-safari .leaflet-tile {
+	image-rendering: -webkit-optimize-contrast;
+	}
+/* hack that prevents hw layers "stretching" when loading new tiles */
+.leaflet-safari .leaflet-tile-container {
+	width: 1600px;
+	height: 1600px;
+	-webkit-transform-origin: 0 0;
+	}
+.leaflet-marker-icon,
+.leaflet-marker-shadow {
+	display: block;
+	}
+/* .leaflet-container svg: reset svg max-width decleration shipped in Joomla! (joomla.org) 3.x */
+/* .leaflet-container img: map is broken in FF if you have max-width: 100% on tiles */
+.leaflet-container .leaflet-overlay-pane svg {
+	max-width: none !important;
+	max-height: none !important;
+	}
+.leaflet-container .leaflet-marker-pane img,
+.leaflet-container .leaflet-shadow-pane img,
+.leaflet-container .leaflet-tile-pane img,
+.leaflet-container img.leaflet-image-layer,
+.leaflet-container .leaflet-tile {
+	max-width: none !important;
+	max-height: none !important;
+	width: auto;
+	padding: 0;
+	}
+
+.leaflet-container img.leaflet-tile {
+	/* See: https://bugs.chromium.org/p/chromium/issues/detail?id=600120 */
+	mix-blend-mode: plus-lighter;
+}
+
+.leaflet-container.leaflet-touch-zoom {
+	-ms-touch-action: pan-x pan-y;
+	touch-action: pan-x pan-y;
+	}
+.leaflet-container.leaflet-touch-drag {
+	-ms-touch-action: pinch-zoom;
+	/* Fallback for FF which doesn't support pinch-zoom */
+	touch-action: none;
+	touch-action: pinch-zoom;
+}
+.leaflet-container.leaflet-touch-drag.leaflet-touch-zoom {
+	-ms-touch-action: none;
+	touch-action: none;
+}
+.leaflet-container {
+	-webkit-tap-highlight-color: transparent;
+}
+.leaflet-container a {
+	-webkit-tap-highlight-color: rgba(51, 181, 229, 0.4);
+}
+.leaflet-tile {
+	filter: inherit;
+	visibility: hidden;
+	}
+.leaflet-tile-loaded {
+	visibility: inherit;
+	}
+.leaflet-zoom-box {
+	width: 0;
+	height: 0;
+	-moz-box-sizing: border-box;
+	     box-sizing: border-box;
+	z-index: 800;
+	}
+/* workaround for https://bugzilla.mozilla.org/show_bug.cgi?id=888319 */
+.leaflet-overlay-pane svg {
+	-moz-user-select: none;
+	}
+
+.leaflet-pane         { z-index: 400; }
+
+.leaflet-tile-pane    { z-index: 200; }
+.leaflet-overlay-pane { z-index: 400; }
+.leaflet-shadow-pane  { z-index: 500; }
+.leaflet-marker-pane  { z-index: 600; }
+.leaflet-tooltip-pane   { z-index: 650; }
+.leaflet-popup-pane   { z-index: 700; }
+
+.leaflet-map-pane canvas { z-index: 100; }
+.leaflet-map-pane svg    { z-index: 200; }
+
+.leaflet-vml-shape {
+	width: 1px;
+	height: 1px;
+	}
+.lvml {
+	behavior: url(#default#VML);
+	display: inline-block;
+	position: absolute;
+	}
+
+
+/* control positioning */
+
+.leaflet-control {
+	position: relative;
+	z-index: 800;
+	pointer-events: visiblePainted; /* IE 9-10 doesn't have auto */
+	pointer-events: auto;
+	}
+.leaflet-top,
+.leaflet-bottom {
+	position: absolute;
+	z-index: 1000;
+	pointer-events: none;
+	}
+.leaflet-top {
+	top: 0;
+	}
+.leaflet-right {
+	right: 0;
+	}
+.leaflet-bottom {
+	bottom: 0;
+	}
+.leaflet-left {
+	left: 0;
+	}
+.leaflet-control {
+	float: left;
+	clear: both;
+	}
+.leaflet-right .leaflet-control {
+	float: right;
+	}
+.leaflet-top .leaflet-control {
+	margin-top: 10px;
+	}
+.leaflet-bottom .leaflet-control {
+	margin-bottom: 10px;
+	}
+.leaflet-left .leaflet-control {
+	margin-left: 10px;
+	}
+.leaflet-right .leaflet-control {
+	margin-right: 10px;
+	}
+
+
+/* zoom and fade animations */
+
+.leaflet-fade-anim .leaflet-popup {
+	opacity: 0;
+	-webkit-transition: opacity 0.2s linear;
+	   -moz-transition: opacity 0.2s linear;
+	        transition: opacity 0.2s linear;
+	}
+.leaflet-fade-anim .leaflet-map-pane .leaflet-popup {
+	opacity: 1;
+	}
+.leaflet-zoom-animated {
+	-webkit-transform-origin: 0 0;
+	    -ms-transform-origin: 0 0;
+	        transform-origin: 0 0;
+	}
+svg.leaflet-zoom-animated {
+	will-change: transform;
+}
+
+.leaflet-zoom-anim .leaflet-zoom-animated {
+	-webkit-transition: -webkit-transform 0.25s cubic-bezier(0,0,0.25,1);
+	   -moz-transition:    -moz-transform 0.25s cubic-bezier(0,0,0.25,1);
+	        transition:         transform 0.25s cubic-bezier(0,0,0.25,1);
+	}
+.leaflet-zoom-anim .leaflet-tile,
+.leaflet-pan-anim .leaflet-tile {
+	-webkit-transition: none;
+	   -moz-transition: none;
+	        transition: none;
+	}
+
+.leaflet-zoom-anim .leaflet-zoom-hide {
+	visibility: hidden;
+	}
+
+
+/* cursors */
+
+.leaflet-interactive {
+	cursor: pointer;
+	}
+.leaflet-grab {
+	cursor: -webkit-grab;
+	cursor:    -moz-grab;
+	cursor:         grab;
+	}
+.leaflet-crosshair,
+.leaflet-crosshair .leaflet-interactive {
+	cursor: crosshair;
+	}
+.leaflet-popup-pane,
+.leaflet-control {
+	cursor: auto;
+	}
+.leaflet-dragging .leaflet-grab,
+.leaflet-dragging .leaflet-grab .leaflet-interactive,
+.leaflet-dragging .leaflet-marker-draggable {
+	cursor: move;
+	cursor: -webkit-grabbing;
+	cursor:    -moz-grabbing;
+	cursor:         grabbing;
+	}
+
+/* marker & overlays interactivity */
+.leaflet-marker-icon,
+.leaflet-marker-shadow,
+.leaflet-image-layer,
+.leaflet-pane > svg path,
+.leaflet-tile-container {
+	pointer-events: none;
+	}
+
+.leaflet-marker-icon.leaflet-interactive,
+.leaflet-image-layer.leaflet-interactive,
+.leaflet-pane > svg path.leaflet-interactive,
+svg.leaflet-image-layer.leaflet-interactive path {
+	pointer-events: visiblePainted; /* IE 9-10 doesn't have auto */
+	pointer-events: auto;
+	}
+
+/* visual tweaks */
+
+.leaflet-container {
+	background: #ddd;
+	outline-offset: 1px;
+	}
+.leaflet-container a {
+	color: #0078A8;
+	}
+.leaflet-zoom-box {
+	border: 2px dotted #38f;
+	background: rgba(255,255,255,0.5);
+	}
+
+
+/* general typography */
+.leaflet-container {
+	font-family: "Helvetica Neue", Arial, Helvetica, sans-serif;
+	font-size: 12px;
+	font-size: 0.75rem;
+	line-height: 1.5;
+	}
+
+
+/* general toolbar styles */
+
+.leaflet-bar {
+	box-shadow: 0 1px 5px rgba(0,0,0,0.65);
+	border-radius: 4px;
+	}
+.leaflet-bar a {
+	background-color: #fff;
+	border-bottom: 1px solid #ccc;
+	width: 26px;
+	height: 26px;
+	line-height: 26px;
+	display: block;
+	text-align: center;
+	text-decoration: none;
+	color: black;
+	}
+.leaflet-bar a,
+.leaflet-control-layers-toggle {
+	background-position: 50% 50%;
+	background-repeat: no-repeat;
+	display: block;
+	}
+.leaflet-bar a:hover,
+.leaflet-bar a:focus {
+	background-color: #f4f4f4;
+	}
+.leaflet-bar a:first-child {
+	border-top-left-radius: 4px;
+	border-top-right-radius: 4px;
+	}
+.leaflet-bar a:last-child {
+	border-bottom-left-radius: 4px;
+	border-bottom-right-radius: 4px;
+	border-bottom: none;
+	}
+.leaflet-bar a.leaflet-disabled {
+	cursor: default;
+	background-color: #f4f4f4;
+	color: #bbb;
+	}
+
+.leaflet-touch .leaflet-bar a {
+	width: 30px;
+	height: 30px;
+	line-height: 30px;
+	}
+.leaflet-touch .leaflet-bar a:first-child {
+	border-top-left-radius: 2px;
+	border-top-right-radius: 2px;
+	}
+.leaflet-touch .leaflet-bar a:last-child {
+	border-bottom-left-radius: 2px;
+	border-bottom-right-radius: 2px;
+	}
+
+/* zoom control */
+
+.leaflet-control-zoom-in,
+.leaflet-control-zoom-out {
+	font: bold 18px 'Lucida Console', Monaco, monospace;
+	text-indent: 1px;
+	}
+
+.leaflet-touch .leaflet-control-zoom-in, .leaflet-touch .leaflet-control-zoom-out  {
+	font-size: 22px;
+	}
+
+
+/* layers control */
+
+.leaflet-control-layers {
+	box-shadow: 0 1px 5px rgba(0,0,0,0.4);
+	background: #fff;
+	border-radius: 5px;
+	}
+.leaflet-control-layers-toggle {
+	background-image: url(images/layers.png);
+	width: 36px;
+	height: 36px;
+	}
+.leaflet-retina .leaflet-control-layers-toggle {
+	background-image: url(images/layers-2x.png);
+	background-size: 26px 26px;
+	}
+.leaflet-touch .leaflet-control-layers-toggle {
+	width: 44px;
+	height: 44px;
+	}
+.leaflet-control-layers .leaflet-control-layers-list,
+.leaflet-control-layers-expanded .leaflet-control-layers-toggle {
+	display: none;
+	}
+.leaflet-control-layers-expanded .leaflet-control-layers-list {
+	display: block;
+	position: relative;
+	}
+.leaflet-control-layers-expanded {
+	padding: 6px 10px 6px 6px;
+	color: #333;
+	background: #fff;
+	}
+.leaflet-control-layers-scrollbar {
+	overflow-y: scroll;
+	overflow-x: hidden;
+	padding-right: 5px;
+	}
+.leaflet-control-layers-selector {
+	margin-top: 2px;
+	position: relative;
+	top: 1px;
+	}
+.leaflet-control-layers label {
+	display: block;
+	font-size: 13px;
+	font-size: 1.08333em;
+	}
+.leaflet-control-layers-separator {
+	height: 0;
+	border-top: 1px solid #ddd;
+	margin: 5px -10px 5px -6px;
+	}
+
+/* Default icon URLs */
+.leaflet-default-icon-path { /* used only in path-guessing heuristic, see L.Icon.Default */
+	background-image: url(images/marker-icon.png);
+	}
+
+
+/* attribution and scale controls */
+
+.leaflet-container .leaflet-control-attribution {
+	background: #fff;
+	background: rgba(255, 255, 255, 0.8);
+	margin: 0;
+	}
+.leaflet-control-attribution,
+.leaflet-control-scale-line {
+	padding: 0 5px;
+	color: #333;
+	line-height: 1.4;
+	}
+.leaflet-control-attribution a {
+	text-decoration: none;
+	}
+.leaflet-control-attribution a:hover,
+.leaflet-control-attribution a:focus {
+	text-decoration: underline;
+	}
+.leaflet-attribution-flag {
+	display: inline !important;
+	vertical-align: baseline !important;
+	width: 1em;
+	height: 0.6669em;
+	}
+.leaflet-left .leaflet-control-scale {
+	margin-left: 5px;
+	}
+.leaflet-bottom .leaflet-control-scale {
+	margin-bottom: 5px;
+	}
+.leaflet-control-scale-line {
+	border: 2px solid #777;
+	border-top: none;
+	line-height: 1.1;
+	padding: 2px 5px 1px;
+	white-space: nowrap;
+	-moz-box-sizing: border-box;
+	     box-sizing: border-box;
+	background: rgba(255, 255, 255, 0.8);
+	text-shadow: 1px 1px #fff;
+	}
+.leaflet-control-scale-line:not(:first-child) {
+	border-top: 2px solid #777;
+	border-bottom: none;
+	margin-top: -2px;
+	}
+.leaflet-control-scale-line:not(:first-child):not(:last-child) {
+	border-bottom: 2px solid #777;
+	}
+
+.leaflet-touch .leaflet-control-attribution,
+.leaflet-touch .leaflet-control-layers,
+.leaflet-touch .leaflet-bar {
+	box-shadow: none;
+	}
+.leaflet-touch .leaflet-control-layers,
+.leaflet-touch .leaflet-bar {
+	border: 2px solid rgba(0,0,0,0.2);
+	background-clip: padding-box;
+	}
+
+
+/* popup */
+
+.leaflet-popup {
+	position: absolute;
+	text-align: center;
+	margin-bottom: 20px;
+	}
+.leaflet-popup-content-wrapper {
+	padding: 1px;
+	text-align: left;
+	border-radius: 12px;
+	}
+.leaflet-popup-content {
+	margin: 13px 24px 13px 20px;
+	line-height: 1.3;
+	font-size: 13px;
+	font-size: 1.08333em;
+	min-height: 1px;
+	}
+.leaflet-popup-content p {
+	margin: 17px 0;
+	margin: 1.3em 0;
+	}
+.leaflet-popup-tip-container {
+	width: 40px;
+	height: 20px;
+	position: absolute;
+	left: 50%;
+	margin-top: -1px;
+	margin-left: -20px;
+	overflow: hidden;
+	pointer-events: none;
+	}
+.leaflet-popup-tip {
+	width: 17px;
+	height: 17px;
+	padding: 1px;
+
+	margin: -10px auto 0;
+	pointer-events: auto;
+
+	-webkit-transform: rotate(45deg);
+	   -moz-transform: rotate(45deg);
+	    -ms-transform: rotate(45deg);
+	        transform: rotate(45deg);
+	}
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+	background: white;
+	color: #333;
+	box-shadow: 0 3px 14px rgba(0,0,0,0.4);
+	}
+.leaflet-container a.leaflet-popup-close-button {
+	position: absolute;
+	top: 0;
+	right: 0;
+	border: none;
+	text-align: center;
+	width: 24px;
+	height: 24px;
+	font: 16px/24px Tahoma, Verdana, sans-serif;
+	color: #757575;
+	text-decoration: none;
+	background: transparent;
+	}
+.leaflet-container a.leaflet-popup-close-button:hover,
+.leaflet-container a.leaflet-popup-close-button:focus {
+	color: #585858;
+	}
+.leaflet-popup-scrolled {
+	overflow: auto;
+	}
+
+.leaflet-oldie .leaflet-popup-content-wrapper {
+	-ms-zoom: 1;
+	}
+.leaflet-oldie .leaflet-popup-tip {
+	width: 24px;
+	margin: 0 auto;
+
+	-ms-filter: "progid:DXImageTransform.Microsoft.Matrix(M11=0.70710678, M12=0.70710678, M21=-0.70710678, M22=0.70710678)";
+	filter: progid:DXImageTransform.Microsoft.Matrix(M11=0.70710678, M12=0.70710678, M21=-0.70710678, M22=0.70710678);
+	}
+
+.leaflet-oldie .leaflet-control-zoom,
+.leaflet-oldie .leaflet-control-layers,
+.leaflet-oldie .leaflet-popup-content-wrapper,
+.leaflet-oldie .leaflet-popup-tip {
+	border: 1px solid #999;
+	}
+
+
+/* div icon */
+
+.leaflet-div-icon {
+	background: #fff;
+	border: 1px solid #666;
+	}
+
+
+/* Tooltip */
+/* Base styles for the element that has a tooltip */
+.leaflet-tooltip {
+	position: absolute;
+	padding: 6px;
+	background-color: #fff;
+	border: 1px solid #fff;
+	border-radius: 3px;
+	color: #222;
+	white-space: nowrap;
+	-webkit-user-select: none;
+	-moz-user-select: none;
+	-ms-user-select: none;
+	user-select: none;
+	pointer-events: none;
+	box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+	}
+.leaflet-tooltip.leaflet-interactive {
+	cursor: pointer;
+	pointer-events: auto;
+	}
+.leaflet-tooltip-top:before,
+.leaflet-tooltip-bottom:before,
+.leaflet-tooltip-left:before,
+.leaflet-tooltip-right:before {
+	position: absolute;
+	pointer-events: none;
+	border: 6px solid transparent;
+	background: transparent;
+	content: "";
+	}
+
+/* Directions */
+
+.leaflet-tooltip-bottom {
+	margin-top: 6px;
+}
+.leaflet-tooltip-top {
+	margin-top: -6px;
+}
+.leaflet-tooltip-bottom:before,
+.leaflet-tooltip-top:before {
+	left: 50%;
+	margin-left: -6px;
+	}
+.leaflet-tooltip-top:before {
+	bottom: 0;
+	margin-bottom: -12px;
+	border-top-color: #fff;
+	}
+.leaflet-tooltip-bottom:before {
+	top: 0;
+	margin-top: -12px;
+	margin-left: -6px;
+	border-bottom-color: #fff;
+	}
+.leaflet-tooltip-left {
+	margin-left: -6px;
+}
+.leaflet-tooltip-right {
+	margin-left: 6px;
+}
+.leaflet-tooltip-left:before,
+.leaflet-tooltip-right:before {
+	top: 50%;
+	margin-top: -6px;
+	}
+.leaflet-tooltip-left:before {
+	right: 0;
+	margin-right: -12px;
+	border-left-color: #fff;
+	}
+.leaflet-tooltip-right:before {
+	left: 0;
+	margin-left: -12px;
+	border-right-color: #fff;
+	}
+
+/* Printing */
+
+@media print {
+	/* Prevent printers from removing background-images of controls. */
+	.leaflet-control {
+		-webkit-print-color-adjust: exact;
+		print-color-adjust: exact;
+		}
+	}
+/* Painel interno da DVTC: cumprimento das viagens em tempo real (relatório do ITS) cruzado com a posição dos ônibus.
+   Os dados só vêm do Cloudflare com a senha da equipe; esta página não guarda nenhum dado além da senha neste computador. */
+:root{--bg:#eef2f6;--panel:#fff;--ink:#14212b;--mu:#5b6b7a;--line:#d8e1ea;--brand:#12325b;--ok:#1f8a4c;--warn:#d97706;--bad:#c62828;--chip:#eef3f8}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.4 Barlow,'Segoe UI',system-ui,sans-serif}
+button,input{font:inherit}
+.topo{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--brand);color:#fff;padding:10px 16px}
+.topo h1{font:700 22px/1.1 'Barlow Condensed',sans-serif;margin:0;flex:1;min-width:220px}
+.topo small{opacity:.8;font-size:13px}
+.topo button{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:600}
+.topo button[aria-pressed="true"]{background:#fff;color:var(--brand)}
+#st{font-size:13px;opacity:.9}
+#st.erro{color:#ffd2d2;font-weight:700}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;padding:12px 16px 0}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.kpi b{display:block;font:700 30px/1.1 'Barlow Condensed',sans-serif}
+.kpi span{color:var(--mu);font-size:13px}
+.kpi.bad b{color:var(--bad)} .kpi.warn b{color:var(--warn)} .kpi.ok b{color:var(--ok)}
+.grade{display:grid;grid-template-columns:minmax(320px,430px) 1fr;gap:12px;padding:12px 16px;height:calc(100vh - 230px);min-height:420px}
+@media (max-width:900px){.grade{grid-template-columns:1fr;height:auto}#mapa{height:380px}}
+.caixa{background:var(--panel);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.caixa h2{font:700 17px 'Barlow Condensed',sans-serif;margin:0;padding:10px 14px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+.caixa h2 .n{background:var(--bad);color:#fff;border-radius:999px;padding:0 8px;font-size:13px}
+#alertas{overflow:auto;padding:8px;display:grid;gap:8px;align-content:start}
+.al{border-left:5px solid var(--warn);background:#fff8ec;border-radius:8px;padding:8px 10px;font-size:14px}
+.al.alta{border-color:var(--bad);background:#fdeeee}
+.al.novo{animation:pisca 1s ease-in-out 4}
+@keyframes pisca{50%{box-shadow:0 0 0 3px rgba(198,40,40,.35)}}
+.al .h{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--mu);margin-bottom:2px}
+.al .h b{color:var(--ink)}
+.al .ac{margin-top:6px;display:flex;gap:6px;flex-wrap:wrap}
+.al .ac button,.al .ac a{font-size:12.5px;border:1px solid var(--line);background:#fff;border-radius:6px;padding:3px 8px;cursor:pointer;color:var(--ink);text-decoration:none}
+.vazio{color:var(--mu);padding:14px;text-align:center}
+#mapa{flex:1;min-height:300px;background:#e9edf0}
+.carro{background:none;border:0}
+.carro span{display:inline-block;min-width:44px;padding:2px 5px;border-radius:10px;border:2px solid #fff;color:#fff;font:700 11.5px/1.1 Barlow,sans-serif;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.4);white-space:nowrap}
+.linhas{margin:0 16px 16px}
+.linhas .barra{display:flex;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.linhas input{border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-width:220px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{background:#f5f8fb;font-weight:700;position:sticky;top:0}
+tr.lin{cursor:pointer} tr.lin:hover td{background:#f5f8fb}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+.pc{display:inline-block;min-width:52px;text-align:center;border-radius:6px;padding:1px 6px;font-weight:700}
+.pc.ok{background:#e3f4ea;color:var(--ok)} .pc.warn{background:#fff1dc;color:var(--warn)} .pc.bad{background:#fde3e3;color:var(--bad)}
+.det td{background:#fbfcfd;white-space:normal}
+.det table{font-size:13px}
+.det th{position:static}
+.chip{display:inline-block;border-radius:6px;padding:1px 6px;font-size:12px;font-weight:700;background:var(--chip)}
+.chip.ok{background:#e3f4ea;color:var(--ok)} .chip.andamento{background:#e4eefb;color:#1c62b9} .chip.warn{background:#fff1dc;color:var(--warn)} .chip.bad{background:#fde3e3;color:var(--bad)} .chip.fut{color:var(--mu)}
+.dif{color:var(--bad);font-weight:700}
+#login{position:fixed;inset:0;background:var(--bg);display:grid;place-items:center;z-index:2000}
+#login form{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;width:min(360px,92vw);display:grid;gap:10px}
+#login h2{margin:0;font:700 24px 'Barlow Condensed',sans-serif}
+#login input{border:1px solid var(--line);border-radius:8px;padding:10px}
+#login button{background:var(--brand);color:#fff;border:0;border-radius:8px;padding:10px;font-weight:700;cursor:pointer}
+#login p{margin:0;color:var(--mu);font-size:13px}
+#login .erro{color:var(--bad);font-weight:700}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="login"><form id="fLogin">
+  <h2>Cumprimento de viagens</h2>
+  <p>Painel interno da DVTC/FOZTRANS. Digite a senha da equipe.</p>
+  <input type="password" id="senha" autocomplete="current-password" placeholder="Senha" required>
+  <label style="font-size:13px"><input type="checkbox" id="lembrar" checked> Lembrar neste computador</label>
+  <button type="submit">Entrar</button>
+  <p id="lErro" class="erro" hidden></p>
+</form></div>
+
+<header class="topo">
+  <h1>Cumprimento de viagens <small>· tempo real · FOZTRANS/DVTC</small></h1>
+  <span id="st">Carregando…</span>
+  <button type="button" id="bSom" aria-pressed="true">🔔 Som ligado</button>
+  <button type="button" id="bSair">Sair</button>
+</header>
+
+<section class="kpis" id="kpis"></section>
+
+<div class="grade">
+  <section class="caixa"><h2>Alertas <span class="n" id="nAl">0</span></h2><div id="alertas"><p class="vazio">Sem alertas.</p></div></section>
+  <section class="caixa"><h2>Ônibus agora <small style="font-weight:500;color:var(--mu);font-family:Barlow,system-ui,sans-serif">verde: em viagem · vermelho: com alerta · cinza: sem viagem ou sem sinal</small></h2><div id="mapa"></div></section>
+</div>
+
+<section class="caixa linhas">
+  <div class="barra"><b style="font:700 17px 'Barlow Condensed',sans-serif">Por linha (até agora)</b><input type="search" id="filtro" placeholder="Filtrar linha, carro ou motorista…"></div>
+  <div style="overflow:auto;max-height:60vh"><table><thead><tr><th>Linha</th><th class="num">Programadas</th><th class="num">Realizadas</th><th class="num">Em andamento</th><th class="num">Não iniciadas</th><th class="num">Não cumpridas</th><th class="num">Troca de carro</th><th class="num">Cumprimento</th></tr></thead><tbody id="tLinhas"></tbody></table></div>
+</section>
+
+<script src="vendor/leaflet.js"></script>
+<script>
+window.__RT_URL__="https://onibus-foz.alexandre-foztrans.workers.dev/";
+</script>
+<script>
+(function(){
+const $=s=>document.querySelector(s), esc=t=>String(t==null?'':t).replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]));
+const URL_W=window.__RT_URL__, ATUALIZA=60000;
+const hm=ms=>{ if(!ms) return '—'; const d=new Date(ms-3*3600e3); return String(d.getUTCHours()).padStart(2,'0')+':'+String(d.getUTCMinutes()).padStart(2,'0'); };
+const ls={ get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }, set(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }, del(k){ try{ localStorage.removeItem(k); }catch(e){} } };
+let SENHA=ls.get('painel_senha')||'', DADOS=null, timer=null, aberta=null, filtro='', vistos=new Set(JSON.parse(ls.get('painel_alertas_vistos')||'[]')), ok=new Set(JSON.parse(ls.get('painel_alertas_ok')||'[]')), som=ls.get('painel_som')!=='0';
+
+// ── login ──
+$('#fLogin').onsubmit=e=>{ e.preventDefault(); SENHA=$('#senha').value; if($('#lembrar').checked) ls.set('painel_senha',SENHA); else ls.del('painel_senha'); desbloqueiaSom(); busca(true); };
+$('#bSair').onclick=()=>{ ls.del('painel_senha'); SENHA=''; clearTimeout(timer); $('#login').hidden=false; };
+$('#bSom').onclick=()=>{ som=!som; ls.set('painel_som',som?'1':'0'); textoSom(); if(som){ desbloqueiaSom(); bip(); } };
+const textoSom=()=>{ $('#bSom').setAttribute('aria-pressed',String(som)); $('#bSom').textContent=som?'🔔 Som ligado':'🔕 Som desligado'; };
+textoSom();
+
+// ── alerta sonoro (precisa de um clique antes: o navegador não toca som sozinho) ──
+let ac=null; function desbloqueiaSom(){ try{ ac=ac||new (window.AudioContext||window.webkitAudioContext)(); if(ac.state==='suspended') ac.resume(); }catch(e){} }
+document.addEventListener('click',desbloqueiaSom,{once:true});
+function bip(){ if(!som||!ac) return; try{ [0,0.28,0.56].forEach((t,i)=>{ const o=ac.createOscillator(), g=ac.createGain(); o.type='square'; o.frequency.value=i===2?988:784; g.gain.setValueAtTime(0.0001,ac.currentTime+t); g.gain.exponentialRampToValueAtTime(0.25,ac.currentTime+t+0.02); g.gain.exponentialRampToValueAtTime(0.0001,ac.currentTime+t+0.22); o.connect(g).connect(ac.destination); o.start(ac.currentTime+t); o.stop(ac.currentTime+t+0.25); }); }catch(e){} }
+
+// ── busca no Cloudflare ──
+function busca(primeira){ clearTimeout(timer); if(!SENHA){ $('#login').hidden=false; return; }
+  fetch(URL_W+'?cumprimento=1',{headers:{'X-Senha':SENHA},cache:'no-store'}).then(r=>{ if(r.status===403) throw 'senha'; return r.json(); })
+    .then(j=>{ $('#login').hidden=true; $('#lErro').hidden=true; DADOS=j; desenha(); if(j.erro){ $('#st').textContent=j.erro; $('#st').className='erro'; } else { $('#st').textContent='Atualizado às '+hm(j.t*1000)+' · a cada 1 min'; $('#st').className=''; } })
+    .catch(e=>{ if(e==='senha'){ ls.del('painel_senha'); SENHA=''; $('#login').hidden=false; $('#lErro').textContent='Senha incorreta.'; $('#lErro').hidden=false; return; }
+      $('#st').textContent='Sem resposta do servidor. Tentando de novo…'; $('#st').className='erro'; })
+    .finally(()=>{ if(SENHA) timer=setTimeout(busca,ATUALIZA); }); }
+
+// ── situação de cada viagem ──
+function situacao(x,agora){ if(x.nc) return ['bad','Não cumprida']; if(x.pc) return ['warn','Parcial'];
+  if(x.fr) return [x.af?'warn':'ok',x.af?'Realizada c/ atraso':'Realizada']; if(x.ir) return [agora>x.fp+15*60e3?'bad':'andamento',agora>x.fp+15*60e3?'Não terminou':'Em andamento'];
+  if(agora>x.ip+10*60e3) return ['bad','Não iniciou']; return ['fut','Programada']; }
+
+function desenha(){ const j=DADOS||{}, vs=j.viagens||[], agora=(j.t||Date.now()/1000)*1000, al=(j.alertas||[]);
+  // indicadores gerais (só viagens que já deveriam ter começado)
+  const prog=vs.filter(x=>x.ip&&x.ip<=agora), fim=vs.filter(x=>x.fp&&x.fp<=agora), real=vs.filter(x=>x.fr), and=vs.filter(x=>x.ir&&!x.fr), nini=vs.filter(x=>!x.ir&&!x.nc&&x.ip&&agora>x.ip+10*60e3), ncu=vs.filter(x=>x.nc);
+  const pct=fim.length?Math.round(100*fim.filter(x=>x.fr&&!x.nc).length/fim.length):100;
+  const tc=al.filter(a=>a.tipo==='tc').length;
+  $('#kpis').innerHTML=[['',prog.length,'programadas até agora'],['ok',real.length,'realizadas'],['',and.length,'em andamento'],[nini.length?'bad':'',nini.length,'não iniciadas (+10 min)'],[ncu.length?'bad':'',ncu.length,'não cumpridas'],[tc?'warn':'',tc,'trocas de carro'],[pct>=97?'ok':pct>=90?'warn':'bad',pct+'%','cumprimento das que já deveriam ter terminado']]
+    .map(k=>'<div class="kpi '+k[0]+'"><b>'+k[1]+'</b><span>'+k[2]+'</span></div>').join('');
+  // alertas (os marcados como "ok" somem; os novos piscam e tocam)
+  const lista=al.filter(a=>!ok.has(a.id)), novos=lista.filter(a=>!vistos.has(a.id)&&(a.nivel==='alta'||a.tipo==='tc'));
+  $('#nAl').textContent=lista.length;
+  $('#alertas').innerHTML=lista.length?lista.map(a=>'<div class="al '+a.nivel+(vistos.has(a.id)?'':' novo')+'" data-id="'+esc(a.id)+'"><div class="h"><b>'+esc(hm(a.quando))+'</b>'+esc(({ni:'Não iniciou',nt:'Possível quebra',tc:'Troca de carro',nc:'Não cumprida',pc:'Parcial',ss:'Sem sinal de GPS',ol:'Carro em outra linha'})[a.tipo]||'')+'</div>'+esc(a.txt)+
+      '<div class="ac">'+(a.pos?'<button type="button" data-ver="'+a.pos.lat+','+a.pos.lon+'">Ver no mapa</button><a href="https://maps.google.com/?q='+a.pos.lat+','+a.pos.lon+'" target="_blank" rel="noopener">Google Maps</a>':'')+'<button type="button" data-lin="'+esc(a.l)+'">Ver a linha</button><button type="button" data-ok="'+esc(a.id)+'">Ok, ciente</button></div></div>').join(''):'<p class="vazio">Sem alertas agora.</p>';
+  $('#alertas').querySelectorAll('[data-ok]').forEach(b=>b.onclick=()=>{ ok.add(b.dataset.ok); ls.set('painel_alertas_ok',JSON.stringify([...ok].slice(-500))); desenha(); });
+  $('#alertas').querySelectorAll('[data-ver]').forEach(b=>b.onclick=()=>{ const q=b.dataset.ver.split(','); if(map) map.setView([+q[0],+q[1]],16); });
+  $('#alertas').querySelectorAll('[data-lin]').forEach(b=>b.onclick=()=>{ aberta=b.dataset.lin; tabela(); const tr=document.querySelector('tr.lin[data-l="'+CSS.escape(aberta)+'"]'); if(tr) tr.scrollIntoView({block:'center'}); });
+  if(novos.length){ bip(); try{ if(window.Notification&&Notification.permission==='granted') new Notification('Cumprimento de viagens',{body:novos[0].txt}); }catch(e){} }
+  al.forEach(a=>vistos.add(a.id)); ls.set('painel_alertas_vistos',JSON.stringify([...vistos].slice(-800)));
+  carros(); tabela(); }
+
+// ── mapa: ônibus com prefixo; vermelho se tem alerta, verde se está em viagem ──
+let map=null, camada=null;
+function iniciaMapa(){ if(map||!window.L) return; map=L.map('mapa').setView([-25.53,-54.56],12);
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Mapa © Esri'}).addTo(map); }
+function carros(){ iniciaMapa(); if(!map) return; if(camada) camada.remove(); const j=DADOS||{}, vs=j.viagens||[], al=j.alertas||[], g=L.layerGroup();
+  const emViagem={}; vs.forEach(x=>{ if(x.ir&&!x.fr&&x.cr) emViagem[x.cr]=x; }); const comAl={}; al.filter(a=>!ok.has(a.id)&&a.carro).forEach(a=>{ comAl[a.carro]=a; });
+  (j.carros||[]).forEach(c=>{ const p=c[0], v=emViagem[p], a=comAl[p], cor=a?'#c62828':v?'#1f8a4c':'#8b96a2', velho=c[4]>600;
+    const m=L.marker([c[1],c[2]],{icon:L.divIcon({className:'carro',html:'<span style="background:'+cor+(velho?';opacity:.55':'')+'">'+esc(p)+'</span>',iconSize:null,iconAnchor:[24,10]}),zIndexOffset:a?1000:v?500:0});
+    m.bindPopup('<b>Carro '+esc(p)+'</b><br>'+(c[3]?'Linha '+esc(c[3]):'Sem linha')+(c[6]?' · turno fechado':'')+'<br>Posição de '+(c[4]<90?c[4]+' s':Math.round(c[4]/60)+' min')+' atrás · '+c[5]+' km/h'+
+      (v?'<br>Viagem '+esc(v.v)+' da tabela '+esc(v.s)+' ('+esc(v.sn)+', início '+hm(v.ir)+', fim previsto '+hm(v.fp)+')':'')+(a?'<br><b style="color:#c62828">'+esc(a.txt)+'</b>':''));
+    g.addLayer(m); }); camada=g.addTo(map); }
+
+// ── tabela por linha, com as viagens ao abrir ──
+function tabela(){ const j=DADOS||{}, vs=j.viagens||[], agora=(j.t||Date.now()/1000)*1000, al=j.alertas||[], f=filtro.trim().toLowerCase();
+  const por={}; vs.forEach(x=>{ (por[x.l]=por[x.l]||{l:x.l,ln:x.ln,v:[]}).v.push(x); });
+  const tcs={}; al.filter(a=>a.tipo==='tc').forEach(a=>{ tcs[a.l]=(tcs[a.l]||0)+1; });
+  const linhas=Object.values(por).filter(o=>!f||(o.l+' '+o.ln).toLowerCase().includes(f)||o.v.some(x=>(x.cr+' '+x.cp+' '+x.mo).toLowerCase().includes(f)))
+    .sort((a,b)=>(parseInt(a.l)||0)-(parseInt(b.l)||0)||String(a.l).localeCompare(String(b.l)));
+  $('#tLinhas').innerHTML=linhas.map(o=>{ const v=o.v, prog=v.filter(x=>x.ip<=agora).length, fim=v.filter(x=>x.fp&&x.fp<=agora), real=v.filter(x=>x.fr).length, and=v.filter(x=>x.ir&&!x.fr).length,
+      nini=v.filter(x=>!x.ir&&!x.nc&&agora>x.ip+10*60e3).length, nc=v.filter(x=>x.nc).length, pct=fim.length?Math.round(100*fim.filter(x=>x.fr&&!x.nc).length/fim.length):100;
+    let h='<tr class="lin" data-l="'+esc(o.l)+'"><td><b>'+esc(o.l)+'</b> '+esc(o.ln.replace(/^\d+\s*-\s*/,''))+'</td><td class="num">'+prog+'</td><td class="num">'+real+'</td><td class="num">'+and+'</td><td class="num">'+(nini?'<b class="dif">'+nini+'</b>':0)+'</td><td class="num">'+(nc?'<b class="dif">'+nc+'</b>':0)+'</td><td class="num">'+(tcs[o.l]||0)+'</td><td class="num"><span class="pc '+(pct>=97?'ok':pct>=90?'warn':'bad')+'">'+pct+'%</span></td></tr>';
+    if(aberta===o.l) h+='<tr class="det"><td colspan="8"><table><thead><tr><th>Tabela</th><th>Viagem</th><th>Sentido</th><th>Trajeto</th><th>Início prev./real</th><th>Fim prev./real</th><th>Carro prev./real</th><th>Motorista</th><th>Km prog./rodado</th><th>Pontos</th><th>Situação</th></tr></thead><tbody>'+
+      v.slice().sort((a,b)=>a.ip-b.ip).map(x=>{ const s=situacao(x,agora), troca=x.cp&&x.cr&&x.cp!==x.cr;
+        return '<tr><td>'+esc(x.s)+'</td><td>'+esc(x.v)+'</td><td>'+esc(x.sn)+'</td><td>'+esc(x.tr)+'<br><small style="color:#5b6b7a">'+esc(x.pi)+' → '+esc(x.pf)+'</small></td><td>'+hm(x.ip)+' / '+(x.ir?hm(x.ir):'—')+'</td><td>'+hm(x.fp)+' / '+(x.fr?hm(x.fr):'—')+'</td>'+
+          '<td'+(troca?' class="dif"':'')+'>'+esc(x.cp||'—')+' / '+esc(x.cr||'—')+'</td><td>'+esc(x.mo||'—')+(x.mm?' <small>('+esc(x.mm)+')</small>':'')+'</td><td>'+(x.kp!=null?x.kp:'—')+' / '+(x.kr!=null?x.kr:'—')+'</td><td>'+(x.pts!=null?x.pts+'%':'—')+'</td><td><span class="chip '+s[0]+'">'+s[1]+'</span>'+(x.ju?'<br><small>'+esc(x.ju)+'</small>':'')+'</td></tr>'; }).join('')+'</tbody></table></td></tr>';
+    return h; }).join('')||'<tr><td colspan="8" class="vazio">Sem viagens no relatório de hoje.</td></tr>';
+  $('#tLinhas').querySelectorAll('tr.lin').forEach(tr=>tr.onclick=()=>{ aberta=aberta===tr.dataset.l?null:tr.dataset.l; tabela(); }); }
+$('#filtro').oninput=e=>{ filtro=e.target.value; tabela(); };
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&SENHA) busca(); });
+try{ if(window.Notification&&Notification.permission==='default') document.addEventListener('click',()=>Notification.requestPermission(),{once:true}); }catch(e){}
+if(SENHA) busca(true); else $('#login').hidden=false;
+})();
+</script>
+</body>
+</html>
