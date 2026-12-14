@@ -744,6 +744,9 @@ tr.vrow{cursor:pointer} tr.vrow:hover td{background:#f3f7fb}
 .carro span.p1{background:#7c3aed;border-radius:6px;padding:3px 7px;font-size:12.5px;display:inline-flex;align-items:center;gap:4px;box-shadow:0 0 0 3px rgba(124,58,237,.35),0 2px 6px rgba(0,0,0,.45);animation:p1 1.6s ease-in-out infinite}
 @keyframes p1{50%{box-shadow:0 0 0 8px rgba(124,58,237,.12),0 2px 6px rgba(0,0,0,.45)}}
 .al.p1{border-left-color:#7c3aed;background:#f3edff}
+.pf{color:inherit;font-weight:700;text-decoration:underline dotted;cursor:pointer}
+.perto b.livre .pf{color:#fff}
+.carro .nd{display:inline-block;background:#fff;color:#ea580c;border-radius:6px;padding:0 3px;margin-left:2px;font-size:10.5px}
 </style>
 </head>
 <body>
@@ -767,7 +770,7 @@ tr.vrow{cursor:pointer} tr.vrow:hover td{background:#f3f7fb}
 
 <div class="grade">
   <section class="caixa"><h2>Alertas <span class="n" id="nAl">0</span></h2><div id="alertas"><p class="vazio">Sem alertas.</p></div></section>
-  <section class="caixa cxMapa"><div id="vg" hidden></div><h2>Ônibus agora <small style="font-weight:500;color:var(--mu);font-family:Barlow,system-ui,sans-serif">verde: em viagem · vermelho: com alerta · <b style="color:#7c3aed">roxo ⏸: parado há mais de 1 h</b> · cinza: sem viagem ou sem sinal</small></h2><div id="mapa"></div></section>
+  <section class="caixa cxMapa"><div id="vg" hidden></div><h2>Ônibus agora <small style="font-weight:500;color:var(--mu);font-family:Barlow,system-ui,sans-serif">verde: em viagem · vermelho: com alerta · <b style="color:#ea580c">laranja: descumpriu viagem hoje (nº = quantas)</b> · <b style="color:#7c3aed">roxo ⏸: parado há mais de 1 h</b> · cinza: sem viagem ou sem sinal</small></h2><div id="mapa"></div></section>
 </div>
 
 <section class="caixa linhas">
@@ -853,7 +856,7 @@ const kmTxt=d=>d<1000?Math.round(d/10)*10+' m':(d/1000).toFixed(1).replace('.','
 function pontoDoAlerta(a,x){ if(a.pos) return [a.pos.lat,a.pos.lon]; const sh=x&&trajetoDe(x); if(sh&&sh.p&&sh.p.length) return sh.p[0]; const c=((DADOS||{}).carros||[]).find(c=>c[0]===a.carro); return c?[c[1],c[2]]:null; }
 function maisPerto(a){ if(!/^(ni|nt|pq|ss|nc|p1)$/.test(a.tipo)||a.local) return ''; const q=String(a.id).split('|'), x=((DADOS||{}).viagens||[]).find(o=>String(o.l)===q[1]&&String(o.s)===q[2]&&String(o.v)===q[3]);
   const pt=pontoDoAlerta(a,x); if(!pt) return ''; const ps=proximos(pt,a.l,a.carro,3).filter(o=>o.pr<3); if(!ps.length) return '';
-  return '<div class="perto">Mais perto'+(a.pos?' do carro':' do início')+': '+ps.map(o=>'<b'+(o.livre?' class="livre"':'')+'>'+esc(o.p)+'</b> '+kmTxt(o.d)+' ('+esc(o.st)+')').join(' · ')+'</div>'; }
+  return '<div class="perto">Mais perto'+(a.pos?' do carro':' do início')+': '+ps.map(o=>'<b'+(o.livre?' class="livre"':'')+'>'+pfLink(o.p)+'</b> '+kmTxt(o.d)+' ('+esc(o.st)+')').join(' · ')+'</div>'; }
 function classificaQuebras(al,vs){ al.forEach(a=>{ if((a.tipo!=='nt'&&a.tipo!=='pq')||a._q) return; const q=String(a.id).split('|'), x=vs.find(o=>String(o.l)===q[1]&&String(o.s)===q[2]&&String(o.v)===q[3]);
     if(!x||!a.pos) return; const lu=ondeParou(x,a.pos); if(MD||lu) a._q=1;
     if(lu){ a.nivel='baixa'; a.local=1; if(a.tipo==='pq') a.ocultar=1; a.txt+=' — o carro está '+lu+': provavelmente aguardando, não é quebra.'; }
@@ -871,7 +874,7 @@ function desenha(){ const j=DADOS||{}, vs=j.viagens||[], agora=(j.t||Date.now()/
   // alertas (os marcados como "ok" somem; os novos piscam e tocam)
   const lista=al.filter(a=>!ok.has(a.id)&&!a.ocultar), novos=lista.filter(a=>!vistos.has(a.id)&&(a.nivel==='alta'||a.tipo==='tc'));
   $('#nAl').textContent=lista.length;
-  $('#alertas').innerHTML=lista.length?lista.map(a=>'<div class="al '+a.nivel+(a.tipo==='p1'?' p1':'')+(vistos.has(a.id)?'':' novo')+'" data-id="'+esc(a.id)+'"><div class="h"><b>'+esc(hm(a.quando))+'</b>'+esc(({ni:'Não iniciou',nt:a.local?'Atrasada (no terminal/garagem)':(a.fora?'Possível quebra em rota':'Possível quebra'),pq:a.local?'Aguardando (terminal/garagem)':(a.fora?'Parado em rota':'Parado em viagem'),p1:'PARADO HÁ MAIS DE 1 HORA',tc:'Troca de carro',nc:'Não cumprida',pc:'Parcial',ss:'Sem sinal de GPS',ol:'Carro em outra linha'})[a.tipo]||'')+'</div>'+esc(a.txt)+maisPerto(a)+
+  $('#alertas').innerHTML=lista.length?lista.map(a=>'<div class="al '+a.nivel+(a.tipo==='p1'?' p1':'')+(vistos.has(a.id)?'':' novo')+'" data-id="'+esc(a.id)+'"><div class="h"><b>'+esc(hm(a.quando))+'</b>'+esc(({ni:'Não iniciou',nt:a.local?'Atrasada (no terminal/garagem)':(a.fora?'Possível quebra em rota':'Possível quebra'),pq:a.local?'Aguardando (terminal/garagem)':(a.fora?'Parado em rota':'Parado em viagem'),p1:'PARADO HÁ MAIS DE 1 HORA',tc:'Troca de carro',nc:'Não cumprida',pc:'Parcial',ss:'Sem sinal de GPS',ol:'Carro em outra linha'})[a.tipo]||'')+'</div>'+pfTexto(esc(a.txt))+maisPerto(a)+
       '<div class="ac">'+(a.pos?'<button type="button" data-ver="'+a.pos.lat+','+a.pos.lon+'">Ver no mapa</button><a href="https://maps.google.com/?q='+a.pos.lat+','+a.pos.lon+'" target="_blank" rel="noopener">Google Maps</a>':'')+(a.tipo==='p1'?'':'<button type="button" data-vg="'+esc(a.id)+'">Ver a viagem</button>')+'<button type="button" data-lin="'+esc(a.l)+'">Ver a linha</button><button type="button" data-ok="'+esc(a.id)+'">Ok, ciente</button></div></div>').join(''):'<p class="vazio">Sem alertas agora.</p>';
   $('#alertas').querySelectorAll('[data-ok]').forEach(b=>b.onclick=()=>{ ok.add(b.dataset.ok); ls.set('painel_alertas_ok',JSON.stringify([...ok].slice(-500))); desenha(); });
   $('#alertas').querySelectorAll('[data-ver]').forEach(b=>b.onclick=()=>{ const q=b.dataset.ver.split(','); if(map) map.setView([+q[0],+q[1]],16); });
@@ -885,15 +888,29 @@ function desenha(){ const j=DADOS||{}, vs=j.viagens||[], agora=(j.t||Date.now()/
 let map=null, camada=null;
 function iniciaMapa(){ if(map||!window.L) return; map=L.map('mapa').setView([-25.53,-54.56],12);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map); }
-function carros(){ iniciaMapa(); if(!map) return; if(camada) camada.remove(); const j=DADOS||{}, vs=j.viagens||[], al=(j._al||j.alertas||[]).filter(a=>a.tipo!=='nc'&&a.tipo!=='pc'&&a.nivel!=='baixa'), g=L.layerGroup();
-  const emViagem={}; vs.forEach(x=>{ if(x.ir&&!x.fr&&x.cr) emViagem[x.cr]=x; }); const comAl={}; al.filter(a=>!ok.has(a.id)&&a.carro).forEach(a=>{ comAl[a.carro]=a; });
-  (j.carros||[]).forEach(c=>{ const p=c[0], v=emViagem[p], a=comAl[p], cor=a?'#c62828':v?'#1f8a4c':'#8b96a2', velho=c[4]>600;
+let mk={};
+function carros(){ iniciaMapa(); if(!map) return; if(camada) camada.remove(); mk={}; const j=DADOS||{}, vs=j.viagens||[], al=(j._al||j.alertas||[]).filter(a=>a.tipo!=='nc'&&a.tipo!=='pc'&&a.nivel!=='baixa'), g=L.layerGroup();
+  const emViagem={}; vs.forEach(x=>{ if(x.ir&&!x.fr&&x.cr) emViagem[x.cr]=x; });
+  // descumprimento do dia (não cumprida ou parcial) por carro: laranja no mapa
+  const desc={}; vs.forEach(x=>{ if(!x.nc&&!x.pc) return; const p=x.nc?(x.cr||x.cp):x.cr; if(!p) return; (desc[p]=desc[p]||[]).push(x); }); const comAl={}; al.filter(a=>!ok.has(a.id)&&a.carro).forEach(a=>{ comAl[a.carro]=a; });
+  (j.carros||[]).forEach(c=>{ const p=c[0], v=emViagem[p], a=comAl[p], d=desc[p], cor=a?'#c62828':d?'#ea580c':v?'#1f8a4c':'#8b96a2', velho=c[4]>600;
     const p1=parados1h[p];
     const m=p1?L.marker([c[1],c[2]],{icon:L.divIcon({className:'carro',html:'<span class="p1"><svg viewBox="0 0 16 16" width="12" height="12"><rect x="3" y="2" width="3.5" height="12" rx="1" fill="#fff"/><rect x="9.5" y="2" width="3.5" height="12" rx="1" fill="#fff"/></svg>'+esc(p)+' · '+Math.floor(p1/60)+'h'+String(p1%60).padStart(2,'0')+'</span>',iconSize:null,iconAnchor:[30,12]}),zIndexOffset:1500})
-      :L.marker([c[1],c[2]],{icon:L.divIcon({className:'carro',html:'<span style="background:'+cor+(velho?';opacity:.55':'')+'">'+esc(p)+'</span>',iconSize:null,iconAnchor:[24,10]}),zIndexOffset:a?1000:v?500:0});
+      :L.marker([c[1],c[2]],{icon:L.divIcon({className:'carro',html:'<span style="background:'+cor+(velho?';opacity:.55':'')+(d&&!a&&v?';box-shadow:0 0 0 3px #1f8a4c,0 1px 4px rgba(0,0,0,.4)':'')+'">'+esc(p)+(d?' <b class="nd">'+d.length+'</b>':'')+'</span>',iconSize:null,iconAnchor:[24,10]}),zIndexOffset:a?1000:d?800:v?500:0});
     m.bindPopup('<b>Carro '+esc(p)+'</b><br>'+(c[3]?'Linha '+esc(c[3]):'Sem linha')+(c[6]?' · turno fechado':'')+'<br>Posição de '+(c[4]<90?c[4]+' s':Math.round(c[4]/60)+' min')+' atrás · '+c[5]+' km/h'+
-      (v?'<br>Viagem '+esc(v.v)+' da tabela '+esc(v.s)+' ('+esc(v.sn)+', início '+hm(v.ir)+', fim previsto '+hm(v.fp)+')':'')+(p1?'<br><b style="color:#7c3aed">Parado no mesmo lugar há '+Math.floor(p1/60)+' h '+(p1%60)+' min</b>':'')+(a?'<br><b style="color:#c62828">'+esc(a.txt)+'</b>':''));
-    g.addLayer(m); }); camada=g.addTo(map); }
+      (v?'<br>Viagem '+esc(v.v)+' da tabela '+esc(v.s)+' ('+esc(v.sn)+', início '+hm(v.ir)+', fim previsto '+hm(v.fp)+')':'')+(d?'<br><b style="color:#ea580c">Descumprimento hoje:</b> '+d.map(x=>'<a href="#" class="pf" data-vgl="'+esc(x.l)+'|'+esc(x.s)+'|'+esc(x.v)+'">linha '+esc(x.l)+' tab. '+esc(x.s)+' viag. '+esc(x.v)+' '+hm(x.ip)+'</a> ('+(x.nc?'não cumprida':'parcial'+(x.pts!=null?' '+x.pts+'%':''))+')').join('; '):'')+(p1?'<br><b style="color:#7c3aed">Parado no mesmo lugar há '+Math.floor(p1/60)+' h '+(p1%60)+' min</b>':'')+(a?'<br><b style="color:#c62828">'+esc(a.txt)+'</b>':''));
+    mk[p]=m; if(v) m.on('click',()=>verViagem(v.l,v.s,v.v,true)); else if(d){ const u=d.slice().sort((a,b)=>b.ip-a.ip)[0]; m.on('click',()=>verViagem(u.l,u.s,u.v,true)); }
+    g.addLayer(m); }); camada=g.addTo(map); if(foco&&mk[foco]) mk[foco].openPopup(); }
+// prefixo clicável em qualquer lugar do painel: centraliza o carro no mapa e abre o balão (e a viagem, se estiver em uma)
+let foco=null;
+function focaCarro(p){ iniciaMapa(); const m=mk[p]; const cx=$('#mapa'); if(cx) cx.scrollIntoView({behavior:'smooth',block:'center'});
+  if(!m){ alert('O carro '+p+' não está com posição no mapa agora (sem GPS nas últimas 3 horas).'); return; }
+  foco=p; map.setView(m.getLatLng(),Math.max(map.getZoom(),16)); m.openPopup();
+  const x=((DADOS||{}).viagens||[]).find(o=>o.ir&&!o.fr&&o.cr===p); if(x) verViagem(x.l,x.s,x.v,true); }
+document.addEventListener('click',e=>{ const g=e.target.closest('[data-vgl]'); if(g){ e.preventDefault(); const q=g.dataset.vgl.split('|'); verViagem(q[0],q[1],q[2]); return; } const a=e.target.closest('[data-pf]'); if(!a) return; e.preventDefault(); e.stopPropagation(); focaCarro(a.dataset.pf); });
+const pfLink=p=>p?'<a href="#" class="pf" data-pf="'+esc(p)+'" title="Ver o carro no mapa">'+esc(p)+'</a>':'—';
+// prefixos dentro de um texto já escapado viram links (só os que estão no mapa)
+const pfTexto=t=>t.replace(/\b(\d{4,6})\b/g,(m0,p)=>mk[p]?pfLink(p):m0);
 
 // ── tabela por linha, com as viagens ao abrir ──
 function tabela(){ const j=DADOS||{}, vs=j.viagens||[], agora=(j.t||Date.now()/1000)*1000, al=j.alertas||[], f=filtro.trim().toLowerCase();
@@ -908,7 +925,7 @@ function tabela(){ const j=DADOS||{}, vs=j.viagens||[], agora=(j.t||Date.now()/1
     if(aberta===o.l) h+='<tr class="det"><td colspan="11"><table><thead><tr><th>Tabela</th><th>Viagem</th><th>Sentido</th><th>Trajeto</th><th>Início prev./real</th><th>Fim prev./real</th><th>Carro prev./real</th><th>Motorista</th><th>Km prog./rodado</th><th>Pontos</th><th>Situação</th></tr></thead><tbody>'+
       v.slice().sort((a,b)=>a.ip-b.ip).map(x=>{ const s=situacao(x,agora), troca=x.cp&&x.cr&&x.cp!==x.cr;
         return '<tr class="vrow" data-vl="'+esc(x.l)+'" data-vs="'+esc(x.s)+'" data-vv="'+esc(x.v)+'" title="Ver esta viagem no mapa"><td>'+esc(x.s)+'</td><td>'+esc(x.v)+'</td><td>'+esc(x.sn)+'</td><td>'+esc(x.tr)+'<br><small style="color:#5b6b7a">'+esc(x.pi)+' → '+esc(x.pf)+'</small></td><td>'+hm(x.ip)+' / '+(x.ir?hm(x.ir):'—')+'</td><td>'+hm(x.fp)+' / '+(x.fr?hm(x.fr):'—')+'</td>'+
-          '<td'+(troca?' class="dif"':'')+'>'+esc(x.cp||'—')+' / '+esc(x.cr||'—')+'</td><td>'+esc(x.mo||'—')+(x.mm?' <small>('+esc(x.mm)+')</small>':'')+'</td><td'+(x.fr&&x.kp&&x.kr!=null&&x.kr<0.9*x.kp?' class="dif"':'')+'>'+(x.kp!=null?x.kp:'—')+' / '+(x.kr!=null?x.kr:'—')+'</td><td>'+(x.pts!=null?x.pts+'%':'—')+'</td><td><span class="chip '+s[0]+'">'+s[1]+'</span>'+(x.ju?'<br><small>'+esc(x.ju)+'</small>':'')+'</td></tr>'; }).join('')+'</tbody></table></td></tr>';
+          '<td'+(troca?' class="dif"':'')+'>'+pfLink(x.cp)+' / '+pfLink(x.cr)+'</td><td>'+esc(x.mo||'—')+(x.mm?' <small>('+esc(x.mm)+')</small>':'')+'</td><td'+(x.fr&&x.kp&&x.kr!=null&&x.kr<0.9*x.kp?' class="dif"':'')+'>'+(x.kp!=null?x.kp:'—')+' / '+(x.kr!=null?x.kr:'—')+'</td><td>'+(x.pts!=null?x.pts+'%':'—')+'</td><td><span class="chip '+s[0]+'">'+s[1]+'</span>'+(x.ju?'<br><small>'+esc(x.ju)+'</small>':'')+'</td></tr>'; }).join('')+'</tbody></table></td></tr>';
     return h; }).join('')||'<tr><td colspan="11" class="vazio">Sem viagens no relatório de hoje.</td></tr>';
   $('#tLinhas').querySelectorAll('tr.lin').forEach(tr=>tr.onclick=()=>{ aberta=aberta===tr.dataset.l?null:tr.dataset.l; tabela(); });
   $('#tLinhas').querySelectorAll('tr.vrow').forEach(tr=>tr.onclick=()=>{ verViagem(tr.dataset.vl,tr.dataset.vs,tr.dataset.vv); const m=$('#mapa'); if(m) m.scrollIntoView({behavior:'smooth',block:'center'}); }); }
@@ -935,21 +952,21 @@ function verViagem(l,s,v,manter){ const j=DADOS||{}, x=(j.viagens||[]).find(o=>S
     '<span class="chip '+st[0]+'">'+st[1]+'</span>'+(x.ju?' <small>'+esc(x.ju)+'</small>':'')+
     '<dl><dt>Sentido</dt><dd>'+esc(x.sn||'—')+'</dd><dt>Trajeto</dt><dd>'+esc(x.tr||'—')+'</dd><dt>De → para</dt><dd>'+esc(x.pi||'—')+' → '+esc(x.pf||'—')+'</dd>'+
     '<dt>Início</dt><dd>previsto '+hm(x.ip)+' · real '+(x.ir?hm(x.ir):'—')+'</dd><dt>Fim</dt><dd>previsto '+hm(x.fp)+' · real '+(x.fr?hm(x.fr):'—')+'</dd>'+
-    '<dt>Carro</dt><dd'+(troca?' class="dif"':'')+'>previsto '+esc(x.cp||'—')+' · real '+esc(x.cr||'—')+'</dd><dt>Motorista</dt><dd>'+esc(x.mo||'—')+(x.mm?' ('+esc(x.mm)+')':'')+'</dd>'+
+    '<dt>Carro</dt><dd'+(troca?' class="dif"':'')+'>previsto '+pfLink(x.cp)+' · real '+pfLink(x.cr)+'</dd><dt>Motorista</dt><dd>'+esc(x.mo||'—')+(x.mm?' ('+esc(x.mm)+')':'')+'</dd>'+
     '<dt>Km</dt><dd>prog. '+(x.kp!=null?x.kp:'—')+' · rodado '+(x.kr!=null?x.kr:'—')+'</dd><dt>Pontos</dt><dd>'+(x.pts!=null?x.pts+'%':'—')+'</dd>'+
     (carro?'<dt>GPS</dt><dd>'+(carro[4]<90?carro[4]+' s':Math.round(carro[4]/60)+' min')+' atrás · '+carro[5]+' km/h'+(carro[3]?' · logado na '+esc(carro[3]):'')+'</dd>':'')+'</dl>'+
     '<div id="vgPerto"></div><div class="nota" id="vgNota">Carregando o trajeto…</div>';
   box.querySelector('.x').onclick=fechaViagem;
   mapaDados().then(()=>{ if(!vgSel||vgSel.join('|')!==[l,s,v].join('|')) return; if(trajL){ trajL.remove(); trajL=null; }
     const sh=trajetoDe(x), g=L.layerGroup(), nota=$('#vgNota'); let bb=[];
-    if(sh&&sh.p&&sh.p.length>1){ g.addLayer(L.polyline(sh.p,{color:'#fff',weight:9,opacity:.95})); g.addLayer(L.polyline(sh.p,{color:'#1d4ed8',weight:5}));
+    if(sh&&sh.p&&sh.p.length>1){ g.addLayer(L.polyline(sh.p,{color:'#fff',weight:9,opacity:.95})); g.addLayer(L.polyline(sh.p,{color:(x.nc||x.pc)?'#ea580c':'#1d4ed8',weight:5,dashArray:x.nc?'10 7':null}));
       g.addLayer(L.marker(sh.p[0],{icon:L.divIcon({className:'pto',html:'<span style="background:#0b6b3a">INÍCIO '+hm(x.ip)+'</span>',iconSize:null,iconAnchor:[10,12]})}));
       g.addLayer(L.marker(sh.p[sh.p.length-1],{icon:L.divIcon({className:'pto',html:'<span style="background:#b91c1c">FIM '+hm(x.fp)+'</span>',iconSize:null,iconAnchor:[10,12]})})); bb=sh.p.slice();
-      nota.textContent='Trajeto em azul: o do GTFS da linha '+x.l+' que sai às '+hm(x.ip)+(sh.v?' ('+sh.v+')':'')+'.'; }
+      nota.textContent='Trajeto em '+(x.nc?'laranja tracejado (viagem NÃO cumprida)':x.pc?'laranja (viagem cumprida só em parte'+(x.pts!=null?', '+x.pts+'% dos pontos':'')+')':'azul')+': o do GTFS da linha '+x.l+' que sai às '+hm(x.ip)+(sh.v?' ('+sh.v+')':'')+'.'; }
     else nota.textContent=MD?'Não achei no GTFS uma viagem da linha '+x.l+' saindo às '+hm(x.ip)+' — mostrando só o carro.':'Não consegui carregar os trajetos agora — mostrando só o carro.';
     if(carro){ g.addLayer(L.circleMarker([carro[1],carro[2]],{radius:16,color:'#f59e0b',weight:4,fill:false})); bb.push([carro[1],carro[2]]); }
     const pt=carro?[carro[1],carro[2]]:(sh&&sh.p?sh.p[0]:null), ps=pt?proximos(pt,x.l,x.cr||x.cp,5):[];
-    $('#vgPerto').innerHTML=ps.length?'<div class="perto"><b style="color:var(--ink)">Carros mais perto '+(carro?'do '+esc(carro[0]):'do início')+':</b><br>'+ps.map(o=>'<b'+(o.livre?' class="livre"':'')+'>'+esc(o.p)+'</b> '+kmTxt(o.d)+' — '+esc(o.st)).join('<br>')+'</div>':'';
+    $('#vgPerto').innerHTML=ps.length?'<div class="perto"><b style="color:var(--ink)">Carros mais perto '+(carro?'do '+esc(carro[0]):'do início')+':</b><br>'+ps.map(o=>'<b'+(o.livre?' class="livre"':'')+'>'+pfLink(o.p)+'</b> '+kmTxt(o.d)+' — '+esc(o.st)).join('<br>')+'</div>':'';
     ps.forEach(o=>{ const c=(j.carros||[]).find(c=>c[0]===o.p); if(c) g.addLayer(L.circleMarker([c[1],c[2]],{radius:14,color:o.livre?'#16a34a':'#64748b',weight:3,fill:false,dashArray:'4 3'})); });
     trajL=g.addTo(map); if(manter) return; if(bb.length>1) map.fitBounds(L.latLngBounds(bb),{padding:[40,40],maxZoom:16}); else if(bb.length) map.setView(bb[0],16); }); }
 $('#filtro').oninput=e=>{ filtro=e.target.value; tabela(); };
