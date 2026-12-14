@@ -836,10 +836,10 @@ let voz=true, falado={};
 function fala(t,ja){ if(!voz||!window.speechSynthesis) return; if(ja&&falado[ja]) return; if(ja) falado[ja]=1;
   try{ const u=new SpeechSynthesisUtterance(t); u.lang='pt-BR'; u.rate=1.02; const vs=speechSynthesis.getVoices().filter(v=>/^pt(-|_)BR/i.test(v.lang)); if(vs.length) u.voice=vs[0]; speechSynthesis.speak(u); }catch(e){} }
 $('#bVoz').onclick=()=>{ voz=!voz; $('#bVoz').textContent=voz?'🔊':'🔇'; $('#bVoz').setAttribute('aria-pressed',String(voz)); if(!voz&&window.speechSynthesis) speechSynthesis.cancel(); };
-const frase=m=>m.tipo==='retorno'?'faça o retorno':(m.tipo==='leve'?'mantenha-se à '+m.lado:'vire à '+m.lado);
+const frase=m=>m.tipo==='rotatoria'?'na rotatória, pegue a '+(m.saida||1)+'ª saída':m.tipo==='retorno'?'faça o retorno':(m.tipo==='leve'?'mantenha-se à '+m.lado:'vire à '+m.lado);
 const distTxt=d=>d>=1000?(d/1000).toFixed(1).replace('.',',')+' km':(d>=100?Math.round(d/50)*50:Math.max(10,Math.round(d/10)*10))+' m';
 const distFala=d=>d>=1000?(Math.round(d/100)/10).toString().replace('.',' vírgula ')+' quilômetros':Math.round(d/50)*50+' metros';
-function seta(m,ir){ const s=$('#seta'); let a=0; if(ir) a=0; else if(!m) a=0; else if(m.tipo==='retorno') a=m.lado==='direita'?180:-180; else a=m.tipo==='leve'?(m.lado==='direita'?40:-40):(m.lado==='direita'?90:-90);
+function seta(m,ir){ const s=$('#seta'); let a=0; if(ir) a=0; else if(!m||m.tipo==='rotatoria') a=0; else if(m.tipo==='retorno') a=m.lado==='direita'?180:-180; else a=m.tipo==='leve'?(m.lado==='direita'?40:-40):(m.lado==='direita'?90:-90);
   s.innerHTML=m&&m.tipo==='retorno'?'<path d="M22 54V28a12 12 0 0 1 24 0v10" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/><path d="M36 36l10 12 10-12z" fill="#fff"/>':
     '<g transform="rotate('+a+' 32 40)"><path d="M32 60V24" stroke="#fff" stroke-width="8" stroke-linecap="round"/><path d="M18 28L32 8l14 20z" fill="#fff"/></g>'; }
 
@@ -856,7 +856,7 @@ function inicia(i){ const v=viagens[i]; if(!v||v.si==null) return; idxV=i; const
     L.marker(fim,{icon:L.divIcon({className:'pto',html:'<span style="background:#b91c1c">FIM</span>',iconSize:null,iconAnchor:[10,12]})})]).addTo(map);
   map.fitBounds(L.latLngBounds(sh.p),{padding:[30,30]});
   $('#rTit').textContent='Linha '+L_.id+' · '+hm(v.ini)+(tabSel?' · tabela '+tabSel.s:''); $('#rSub').textContent=(v.sn?v.sn+' · ':'')+(v.tr||sh.v||'')+(v.pf?' → '+v.pf:'');
-  ultimoS=null; fora=0; foraAvisado=false; falado={}; chegou=false; seguir=true;
+  apaga(); apUlt=0; ultimoS=null; fora=0; foraAvisado=false; falado={}; chegou=false; seguir=true;
   if(!ligado){ ligado=true; ligaGps(); manterTela(); }
   fala('Linha '+L_.id+', viagem das '+hm(v.ini).replace(':',' e ')+'. '+(v.pf?'Destino: '+v.pf+'.':'')); }
 function ligaGps(){ if(SIM){ simula(); return; } if(!navigator.geolocation){ $('#mRua').textContent='Este celular não tem GPS disponível no navegador.'; return; }
@@ -867,6 +867,38 @@ document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&ligado) 
 // modo de teste (?simular=1): o "ônibus" anda pelo trajeto a 30 km/h
 function simula(){ let d=-150; clearInterval(simT); simT=setInterval(()=>{ if(!G) return; d+=8.3; const p=d<0?pontoEm(G,0).map((x,i)=>x+(i?0.0004:0)*(-d/150)):pontoEm(G,d); posicao(p,null,5); },1000); }
 let rumoAnt=null;
+/* ═══ caminho até o INÍCIO: rota de carro pelo OpenStreetMap, com conversões e voz ═══ */
+let AP=null, apBusca=false, apUlt=0, apFora=0, apL=null;
+function apaga(){ if(apL){ apL.remove(); apL=null; } AP=null; apFora=0; }
+function rotaInicio(p){ const now=Date.now(); if(apBusca||now-apUlt<20000) return; apBusca=true; apUlt=now; const alvo=G.pts[0];
+  fetch(ROTAS+p[1].toFixed(6)+','+p[0].toFixed(6)+';'+alvo[1].toFixed(6)+','+alvo[0].toFixed(6)+'?steps=true&overview=full&geometries=geojson')
+   .then(r=>r.json()).then(j=>{ if(!j||j.code!=='Ok'||!j.routes||!j.routes[0]) return; if(!G||ultimoS!=null) return;
+     const pts=j.routes[0].geometry.coordinates.map(c=>[c[1],c[0]]); if(pts.length<2) return; const g=prepara(pts), ms=[];
+     (j.routes[0].legs||[]).forEach(l=>(l.steps||[]).forEach(st=>{ const mv=st.maneuver||{}, t=mv.type||'', mo=mv.modifier||''; if(t==='depart'||t==='arrive') return;
+       const loc=[mv.location[1],mv.location[0]], pr=projeta(g,loc,null), lado=/right/.test(mo)?'direita':'esquerda'; let m=null;
+       if(t==='roundabout'||t==='rotary') m={tipo:'rotatoria',saida:mv.exit||1,lado:'direita'};
+       else if(mo==='uturn') m={tipo:'retorno',lado:'esquerda'};
+       else if(/slight/.test(mo)) { if(t==='new name'||t==='continue') return; m={tipo:'leve',lado}; }
+       else if(/left|right/.test(mo)) m={tipo:'vire',lado};
+       if(!m) return; m.s=pr.s; m.rua=st.name||''; ms.push(m); }));
+     apaga(); AP={G:g,MS:ms};
+     apL=L.layerGroup([L.polyline(pts,{color:'#fff',weight:10,opacity:.9}),L.polyline(pts,{color:'#ea580c',weight:6,opacity:1,dashArray:'10 8'})]).addTo(map);
+     if(ultPos) posicao(ultPos,null,null); })
+   .catch(()=>{}).finally(()=>{ apBusca=false; }); }
+function guiaInicio(p,ban){ const v=viagens[idxV], dIni=Math.hypot(...xy(p).map((x,i)=>x-G.P[0][i])), alvo=v.pi?': '+v.pi:'';
+  ban.className='ir';
+  if(!AP){ rotaInicio(p); seta(null,true); $('#mDist').textContent=distTxt(dIni); $('#mRua').textContent='Vá até o INÍCIO da viagem'+alvo+' · calculando caminho…'; $('#depois').hidden=true;
+    fala('Siga até o início da viagem'+(v.pi?', '+v.pi:'')+'.','ir'); return; }
+  const r=projeta(AP.G,p,null);
+  if(r.d>60){ if(++apFora>=3){ apFora=0; apUlt=0; apaga(); fala('Recalculando o caminho.'); rotaInicio(p); $('#mRua').textContent='Recalculando o caminho até o INÍCIO…'; return; } }
+  else apFora=0;
+  const s=r.s, prox=AP.MS.find(m=>m.s>s+5), seg=prox?AP.MS.find(m=>m.s>prox.s+5):null;
+  if(!prox){ seta(null,true); $('#mDist').textContent=distTxt(Math.max(AP.G.tot-s,dIni)); $('#mRua').textContent='Siga até o INÍCIO da viagem'+alvo; $('#depois').hidden=true; return; }
+  const d=prox.s-s; seta(prox); $('#mDist').textContent=distTxt(d); $('#mRua').textContent=cap(frase(prox))+(prox.rua?' na '+prox.rua:'');
+  $('#depois').hidden=false; $('#depois').textContent=seg&&seg.s-prox.s<150?'Depois: '+frase(seg)+(seg.rua?' na '+seg.rua:''):'Indo até o início: '+distTxt(AP.G.tot-s);
+  const nome=prox.rua?', na '+prox.rua:'', k='i'+Math.round(prox.s)+'_'+Math.round(AP.G.tot);
+  if(d<=400&&d>200) fala('Em '+distFala(d)+', '+frase(prox)+nome+'.','a'+k);
+  if(d<=90) fala(cap(frase(prox))+nome+(seg&&seg.s-prox.s<120?'. Logo depois, '+frase(seg)+'.':'.'),'b'+k); }
 function posicao(p,heading,acc){ if(!G) return; ultPos=p; const r=projeta(G,p,ultimoS);
   // marcador com seta no rumo do movimento
   const h=heading!=null&&!isNaN(heading)?heading:(euMk?rumoDe(euMk.getLatLng(),p):0); if(h!=null) rumoAnt=h;
@@ -876,9 +908,8 @@ function posicao(p,heading,acc){ if(!G) return; ultPos=p; const r=projeta(G,p,ul
   const ban=$('#manobra');
   // ainda não chegou ao início do trajeto
   if(ultimoS==null&&r.d<=40) ultimoS=r.s; // já está em cima do trajeto (começou no meio ou reabriu o app)
-  if(ultimoS==null){ const dIni=Math.hypot(...xy(p).map((v,i)=>v-G.P[0][i])); ban.className='ir'; seta(null,true);
-    $('#mDist').textContent=distTxt(dIni); $('#mRua').textContent='Vá até o INÍCIO da viagem'+(viagens[idxV].pi?': '+viagens[idxV].pi:''); $('#depois').hidden=true;
-    fala('Siga até o início da viagem'+(viagens[idxV].pi?', '+viagens[idxV].pi:'')+'.','ir'); return; }
+  if(ultimoS==null){ guiaInicio(p,ban); return; }
+  if(AP||apL){ apaga(); fala('Você chegou ao trajeto da linha. Iniciando a navegação.'); }
   // fora do trajeto
   if(r.d>50){ fora++; if(fora>=3){ ban.className='fora'; seta(null,true); $('#mDist').textContent=distTxt(r.d); $('#mRua').textContent='FORA DO TRAJETO — volte para a linha azul';
       if(!foraAvisado){ foraAvisado=true; fala('Atenção. Você saiu do trajeto. Volte para a linha azul.'); } return; } }
@@ -899,7 +930,7 @@ function fimDaViagem(){ const prox=viagens.slice(idxV+1).findIndex(v=>v.si!=null
   $('#fimViagem').hidden=false; $('#fimTxt').textContent=pv?'Próxima viagem'+(tabSel?' da tabela':'')+': '+hm(pv.ini)+' · '+(pv.sn||'')+(pv.pi?' · saindo de '+pv.pi:''):'Não há mais viagens nesta lista.';
   $('#bProx').hidden=!pv; $('#bProx').onclick=()=>inicia(idxV+1+prox);
   fala('Fim da viagem.'+(pv?' Próxima viagem às '+hm(pv.ini).replace(':',' e ')+'.':'')); }
-function sair(){ ligado=false; if(watch!=null&&navigator.geolocation) navigator.geolocation.clearWatch(watch); watch=null; clearInterval(simT); try{ if(wake) wake.release(); }catch(e){} if(window.speechSynthesis) speechSynthesis.cancel();
+function sair(){ ligado=false; apaga(); if(watch!=null&&navigator.geolocation) navigator.geolocation.clearWatch(watch); watch=null; clearInterval(simT); try{ if(wake) wake.release(); }catch(e){} if(window.speechSynthesis) speechSynthesis.cancel();
   $('#nav').hidden=true; $('#escolha').hidden=false; G=null; if(euMk){ euMk.remove(); euMk=null; } }
 $('#bSair').onclick=sair; $('#bFimSair').onclick=sair;
 window.__nav={get G(){return G;}, get MS(){return MS;}, posicao};
