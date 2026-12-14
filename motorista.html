@@ -682,6 +682,7 @@ button,select,input{font:inherit}
 #escolha .sub{color:var(--mu);margin:0 0 14px}
 .passo{background:var(--pn);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
 .passo h2{font:700 19px 'Barlow Condensed',sans-serif;margin:0 0 8px;color:var(--ac)}
+.linhas p{grid-column:1/-1}
 .linhas{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:8px}
 .linhas button,.tabs button,.viag button{border:1px solid var(--line);background:#1d3350;color:var(--ink);border-radius:10px;padding:10px 6px;cursor:pointer;font-weight:700}
 .linhas button[aria-pressed="true"],.tabs button[aria-pressed="true"]{background:var(--ac);color:#1a1200;border-color:var(--ac)}
@@ -764,7 +765,8 @@ let D=null, L_=null, modo='tab', TABS=null, tabSel=null, viagens=[], idxV=-1;
 
 /* ═══ dados das linhas (os mesmos do mapa; usa a cópia guardada pelo mapa neste aparelho) ═══ */
 function dados(){ const ok=j=>!!(j&&j.linhas&&j.linhas.length); let c=null; try{ const t=localStorage.getItem('mapa_dados'); if(t){ const j=JSON.parse(t); if(ok(j)) c=j; } }catch(e){}
-  const u=window.__DADOS_URL__; const rede=/^https:\/\//.test(u)?fetch(u).then(r=>r.text()).then(t=>{ const j=JSON.parse(t); if(!ok(j)) throw 0; try{ localStorage.setItem('mapa_dados',t); }catch(e){} return j; }):Promise.reject(0);
+  const u=window.__DADOS_URL__; const rede=/^https:\/\//.test(u)?fetch(u).then(r=>r.text().then(t=>[r.status,t])).then(([st,t])=>{ let j=null; try{ j=JSON.parse(t); }catch(e){ throw 'Resposta '+st+': '+t.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().slice(0,160); }
+    if(!ok(j)) throw (j&&j.erro)||'Os dados vieram sem linhas.'; try{ localStorage.setItem('mapa_dados',t); }catch(e){} return j; }):Promise.reject('Endereço dos dados não configurado.');
   if(c){ rede.then(j=>{ D=j; }).catch(()=>{}); return Promise.resolve(c); } return rede; }
 const tipoDia=()=>{ const n=new Date(Date.now()-3*3600e3-(new Date(Date.now()-3*3600e3).getUTCHours()<3?864e5:0)), iso=n.toISOString().slice(0,10), f=(D.feriados||{})[iso];
   if(f==='DU'||f==='SAB'||f==='DOM') return f; const d=n.getUTCDay(); return d===0?'DOM':d===6?'SAB':'DU'; };
@@ -774,7 +776,7 @@ const agoraMin=()=>{ const m=minMs(Date.now()); return m<180?m+1440:m; };
 dados().then(j=>{ D=j; const ls=D.linhas.slice().sort((a,b)=>(/B$/.test(a.id)-/B$/.test(b.id))||(parseInt(a.id)||0)-(parseInt(b.id)||0));
   $('#linhas').innerHTML=ls.map(l=>'<button type="button" data-l="'+esc(l.id)+'" title="'+esc(l.nome)+'">'+esc(l.id)+'</button>').join('');
   $('#linhas').querySelectorAll('button').forEach(b=>b.onclick=()=>escolheLinha(b.dataset.l)); })
-  .catch(()=>{ $('#linhas').innerHTML='<p class="aviso">Não consegui carregar as linhas. Confira a internet e abra de novo.</p>'; });
+  .catch(e=>{ $('#linhas').innerHTML='<p class="aviso">Não consegui carregar as linhas. Confira a internet e abra de novo.'+(e?'<br><small>Detalhe: '+esc(e.message||e)+'</small>':'')+'</p>'; });
 function escolheLinha(id){ L_=D.linhas.find(l=>l.id===id); $('#linhas').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.l===id)));
   $('#pTab').hidden=false; $('#pViag').hidden=true; TABS=null; tabSel=null;
   $('#tabs').innerHTML='<p class="aviso">Buscando as tabelas de hoje…</p>';
