@@ -765,8 +765,11 @@ let D=null, L_=null, modo='tab', TABS=null, tabSel=null, viagens=[], idxV=-1;
 
 /* ═══ dados das linhas (os mesmos do mapa; usa a cópia guardada pelo mapa neste aparelho) ═══ */
 function dados(){ const ok=j=>!!(j&&j.linhas&&j.linhas.length); let c=null; try{ const t=localStorage.getItem('mapa_dados'); if(t){ const j=JSON.parse(t); if(ok(j)) c=j; } }catch(e){}
-  const u=window.__DADOS_URL__; const rede=/^https:\/\//.test(u)?fetch(u).then(r=>r.text().then(t=>[r.status,t])).then(([st,t])=>{ let j=null; try{ j=JSON.parse(t); }catch(e){ throw 'Resposta '+st+': '+t.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().slice(0,160); }
-    if(!ok(j)) throw (j&&j.erro)||'Os dados vieram sem linhas.'; try{ localStorage.setItem('mapa_dados',t); }catch(e){} return j; }):Promise.reject('Endereço dos dados não configurado.');
+  // primeiro a cópia guardada no Cloudflare (sempre responde, mesmo com o Apps Script fora do ar); depois o Apps Script direto
+  const baixa=u=>fetch(u).then(r=>r.text().then(t=>[r.status,t])).then(([st,t])=>{ let j=null; try{ j=JSON.parse(t); }catch(e){ throw 'Resposta '+st+': '+t.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().slice(0,160); }
+    if(!ok(j)) throw (j&&j.erro)||'Os dados vieram sem linhas.'; try{ localStorage.setItem('mapa_dados',t); }catch(e){} return j; });
+  const w=window.__RT_URL__, u=window.__DADOS_URL__;
+  const rede=(w?baixa(w+'?dados=1'):Promise.reject('sem Cloudflare')).catch(e1=>/^https:\/\//.test(u)?baixa(u).catch(e2=>{ throw 'Cloudflare: '+(e1.message||e1)+' · Apps Script: '+(e2.message||e2); }):Promise.reject(e1));
   if(c){ rede.then(j=>{ D=j; }).catch(()=>{}); return Promise.resolve(c); } return rede; }
 const tipoDia=()=>{ const n=new Date(Date.now()-3*3600e3-(new Date(Date.now()-3*3600e3).getUTCHours()<3?864e5:0)), iso=n.toISOString().slice(0,10), f=(D.feriados||{})[iso];
   if(f==='DU'||f==='SAB'||f==='DOM') return f; const d=n.getUTCDay(); return d===0?'DOM':d===6?'SAB':'DU'; };
