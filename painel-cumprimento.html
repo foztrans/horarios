@@ -757,7 +757,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 
 <section class="caixa linhas">
   <div class="barra"><b style="font:700 17px 'Barlow Condensed',sans-serif">Por linha (até agora)</b><input type="search" id="filtro" placeholder="Filtrar linha, carro ou motorista…"></div>
-  <div style="overflow:auto;max-height:60vh"><table><thead><tr><th>Linha</th><th class="num">Programadas</th><th class="num">Realizadas</th><th class="num">Em andamento</th><th class="num">Não iniciadas</th><th class="num">Não cumpridas</th><th class="num">Troca de carro</th><th class="num">Cumprimento</th></tr></thead><tbody id="tLinhas"></tbody></table></div>
+  <div style="overflow:auto;max-height:60vh"><table><thead><tr><th>Linha</th><th class="num">Programadas</th><th class="num">Realizadas</th><th class="num">Em andamento</th><th class="num">Não iniciadas</th><th class="num">Não cumpridas</th><th class="num">Troca de carro</th><th class="num">Km prog.</th><th class="num">Km rodado</th><th class="num">Km %</th><th class="num">Cumprimento</th></tr></thead><tbody id="tLinhas"></tbody></table></div>
 </section>
 
 <script src="vendor/leaflet.js"></script>
@@ -797,17 +797,29 @@ function situacao(x,agora){ if(x.nc) return ['bad','Não cumprida']; if(x.pc) re
   if(x.fr) return [x.af?'warn':'ok',x.af?'Realizada c/ atraso':'Realizada']; if(x.ir) return [agora>x.fp+15*60e3?'bad':'andamento',agora>x.fp+15*60e3?'Não terminou':'Em andamento'];
   if(agora>x.ip+10*60e3) return ['bad','Não iniciou']; return ['fut','Programada']; }
 
-function desenha(){ const j=DADOS||{}, vs=j.viagens||[], agora=(j.t||Date.now()/1000)*1000, al=(j.alertas||[]);
+// POSSÍVEL QUEBRA: carro em viagem (começou e não terminou) que não sai do lugar (menos de 80 m) há 8 min ou mais.
+// O painel vai guardando a posição de cada carro enquanto está aberto (depois de abrir, leva uns minutos para começar a acusar).
+const PARADO_MIN=8, hist={};
+function parados(j,agora){ const out=[], vs=j.viagens||[], emV={}; vs.forEach(x=>{ if(x.ir&&!x.fr&&x.cr) emV[x.cr]=x; });
+  (j.carros||[]).forEach(c=>{ const p=c[0], t=(j.t-c[4])*1000, h=hist[p];
+    if(!h||Math.hypot((c[2]-h.lon)*100500,(c[1]-h.lat)*110540)>80) hist[p]={lat:c[1],lon:c[2],desde:t}; else h.ult=t;
+    const x=emV[p], H=hist[p]; if(!x||!H.ult) return; const min=Math.round((H.ult-H.desde)/60e3);
+    if(min>=PARADO_MIN&&c[4]<600) out.push({id:'pq|'+x.l+'|'+x.s+'|'+x.v,tipo:'pq',nivel:'alta',quando:H.desde+PARADO_MIN*60e3,l:x.l,carro:p,pos:{lat:c[1],lon:c[2],idade:c[4],vel:c[5]},
+      txt:'Linha '+x.l+' · tabela '+x.s+' · viagem '+x.v+' ('+(x.sn||'')+' '+hm(x.ip)+'): carro '+p+' parado há '+min+' min no meio da viagem. Possível quebra'}); });
+  return out; }
+function desenha(){ const j=DADOS||{}, vs=j.viagens||[], agora=(j.t||Date.now()/1000)*1000, al=(j.alertas||[]).concat(parados(j,agora)).sort((a,b)=>b.quando-a.quando); j._al=al;
   // indicadores gerais (só viagens que já deveriam ter começado)
   const prog=vs.filter(x=>x.ip&&x.ip<=agora), fim=vs.filter(x=>x.fp&&x.fp<=agora), real=vs.filter(x=>x.fr), and=vs.filter(x=>x.ir&&!x.fr), nini=vs.filter(x=>!x.ir&&!x.nc&&x.ip&&agora>x.ip+10*60e3), ncu=vs.filter(x=>x.nc);
   const pct=fim.length?Math.round(100*fim.filter(x=>x.fr&&!x.nc).length/fim.length):100;
   const tc=al.filter(a=>a.tipo==='tc').length;
-  $('#kpis').innerHTML=[['',prog.length,'programadas até agora'],['ok',real.length,'realizadas'],['',and.length,'em andamento'],[nini.length?'bad':'',nini.length,'não iniciadas (+10 min)'],[ncu.length?'bad':'',ncu.length,'não cumpridas'],[tc?'warn':'',tc,'trocas de carro'],[pct>=97?'ok':pct>=90?'warn':'bad',pct+'%','cumprimento das que já deveriam ter terminado']]
+  // km: programado das viagens que já deveriam ter terminado x rodado (o que o ITS mediu nelas)
+  const kmP=fim.reduce((s,x)=>s+(x.kp||0),0), kmR=fim.reduce((s,x)=>s+(x.kr||0),0), kmPct=kmP?Math.round(100*kmR/kmP):100, km=n=>Math.round(n).toLocaleString('pt-BR');
+  $('#kpis').innerHTML=[['',prog.length,'programadas até agora'],['ok',real.length,'realizadas'],['',and.length,'em andamento'],[nini.length?'bad':'',nini.length,'não iniciadas (+10 min)'],[ncu.length?'bad':'',ncu.length,'não cumpridas'],[tc?'warn':'',tc,'trocas de carro'],[pct>=97?'ok':pct>=90?'warn':'bad',pct+'%','cumprimento das que já deveriam ter terminado'],[kmPct>=97?'ok':kmPct>=90?'warn':'bad',km(kmR)+' / '+km(kmP),'km rodado / programado ('+kmPct+'%) nas viagens que já terminaram']]
     .map(k=>'<div class="kpi '+k[0]+'"><b>'+k[1]+'</b><span>'+k[2]+'</span></div>').join('');
   // alertas (os marcados como "ok" somem; os novos piscam e tocam)
   const lista=al.filter(a=>!ok.has(a.id)), novos=lista.filter(a=>!vistos.has(a.id)&&(a.nivel==='alta'||a.tipo==='tc'));
   $('#nAl').textContent=lista.length;
-  $('#alertas').innerHTML=lista.length?lista.map(a=>'<div class="al '+a.nivel+(vistos.has(a.id)?'':' novo')+'" data-id="'+esc(a.id)+'"><div class="h"><b>'+esc(hm(a.quando))+'</b>'+esc(({ni:'Não iniciou',nt:'Possível quebra',tc:'Troca de carro',nc:'Não cumprida',pc:'Parcial',ss:'Sem sinal de GPS',ol:'Carro em outra linha'})[a.tipo]||'')+'</div>'+esc(a.txt)+
+  $('#alertas').innerHTML=lista.length?lista.map(a=>'<div class="al '+a.nivel+(vistos.has(a.id)?'':' novo')+'" data-id="'+esc(a.id)+'"><div class="h"><b>'+esc(hm(a.quando))+'</b>'+esc(({ni:'Não iniciou',nt:'Possível quebra',pq:'Parado em viagem',tc:'Troca de carro',nc:'Não cumprida',pc:'Parcial',ss:'Sem sinal de GPS',ol:'Carro em outra linha'})[a.tipo]||'')+'</div>'+esc(a.txt)+
       '<div class="ac">'+(a.pos?'<button type="button" data-ver="'+a.pos.lat+','+a.pos.lon+'">Ver no mapa</button><a href="https://maps.google.com/?q='+a.pos.lat+','+a.pos.lon+'" target="_blank" rel="noopener">Google Maps</a>':'')+'<button type="button" data-lin="'+esc(a.l)+'">Ver a linha</button><button type="button" data-ok="'+esc(a.id)+'">Ok, ciente</button></div></div>').join(''):'<p class="vazio">Sem alertas agora.</p>';
   $('#alertas').querySelectorAll('[data-ok]').forEach(b=>b.onclick=()=>{ ok.add(b.dataset.ok); ls.set('painel_alertas_ok',JSON.stringify([...ok].slice(-500))); desenha(); });
   $('#alertas').querySelectorAll('[data-ver]').forEach(b=>b.onclick=()=>{ const q=b.dataset.ver.split(','); if(map) map.setView([+q[0],+q[1]],16); });
@@ -819,8 +831,8 @@ function desenha(){ const j=DADOS||{}, vs=j.viagens||[], agora=(j.t||Date.now()/
 // ── mapa: ônibus com prefixo; vermelho se tem alerta, verde se está em viagem ──
 let map=null, camada=null;
 function iniciaMapa(){ if(map||!window.L) return; map=L.map('mapa').setView([-25.53,-54.56],12);
-  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Mapa © Esri'}).addTo(map); }
-function carros(){ iniciaMapa(); if(!map) return; if(camada) camada.remove(); const j=DADOS||{}, vs=j.viagens||[], al=j.alertas||[], g=L.layerGroup();
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map); }
+function carros(){ iniciaMapa(); if(!map) return; if(camada) camada.remove(); const j=DADOS||{}, vs=j.viagens||[], al=(j._al||j.alertas||[]).filter(a=>a.tipo!=='nc'&&a.tipo!=='pc'), g=L.layerGroup();
   const emViagem={}; vs.forEach(x=>{ if(x.ir&&!x.fr&&x.cr) emViagem[x.cr]=x; }); const comAl={}; al.filter(a=>!ok.has(a.id)&&a.carro).forEach(a=>{ comAl[a.carro]=a; });
   (j.carros||[]).forEach(c=>{ const p=c[0], v=emViagem[p], a=comAl[p], cor=a?'#c62828':v?'#1f8a4c':'#8b96a2', velho=c[4]>600;
     const m=L.marker([c[1],c[2]],{icon:L.divIcon({className:'carro',html:'<span style="background:'+cor+(velho?';opacity:.55':'')+'">'+esc(p)+'</span>',iconSize:null,iconAnchor:[24,10]}),zIndexOffset:a?1000:v?500:0});
@@ -835,13 +847,14 @@ function tabela(){ const j=DADOS||{}, vs=j.viagens||[], agora=(j.t||Date.now()/1
   const linhas=Object.values(por).filter(o=>!f||(o.l+' '+o.ln).toLowerCase().includes(f)||o.v.some(x=>(x.cr+' '+x.cp+' '+x.mo).toLowerCase().includes(f)))
     .sort((a,b)=>(parseInt(a.l)||0)-(parseInt(b.l)||0)||String(a.l).localeCompare(String(b.l)));
   $('#tLinhas').innerHTML=linhas.map(o=>{ const v=o.v, prog=v.filter(x=>x.ip<=agora).length, fim=v.filter(x=>x.fp&&x.fp<=agora), real=v.filter(x=>x.fr).length, and=v.filter(x=>x.ir&&!x.fr).length,
-      nini=v.filter(x=>!x.ir&&!x.nc&&agora>x.ip+10*60e3).length, nc=v.filter(x=>x.nc).length, pct=fim.length?Math.round(100*fim.filter(x=>x.fr&&!x.nc).length/fim.length):100;
-    let h='<tr class="lin" data-l="'+esc(o.l)+'"><td><b>'+esc(o.l)+'</b> '+esc(o.ln.replace(/^\d+\s*-\s*/,''))+'</td><td class="num">'+prog+'</td><td class="num">'+real+'</td><td class="num">'+and+'</td><td class="num">'+(nini?'<b class="dif">'+nini+'</b>':0)+'</td><td class="num">'+(nc?'<b class="dif">'+nc+'</b>':0)+'</td><td class="num">'+(tcs[o.l]||0)+'</td><td class="num"><span class="pc '+(pct>=97?'ok':pct>=90?'warn':'bad')+'">'+pct+'%</span></td></tr>';
-    if(aberta===o.l) h+='<tr class="det"><td colspan="8"><table><thead><tr><th>Tabela</th><th>Viagem</th><th>Sentido</th><th>Trajeto</th><th>Início prev./real</th><th>Fim prev./real</th><th>Carro prev./real</th><th>Motorista</th><th>Km prog./rodado</th><th>Pontos</th><th>Situação</th></tr></thead><tbody>'+
+      nini=v.filter(x=>!x.ir&&!x.nc&&agora>x.ip+10*60e3).length, nc=v.filter(x=>x.nc).length, pct=fim.length?Math.round(100*fim.filter(x=>x.fr&&!x.nc).length/fim.length):100,
+      kp=fim.reduce((s,x)=>s+(x.kp||0),0), kr=fim.reduce((s,x)=>s+(x.kr||0),0), kpc=kp?Math.round(100*kr/kp):100, k1=n=>(Math.round(n*10)/10).toLocaleString('pt-BR');
+    let h='<tr class="lin" data-l="'+esc(o.l)+'"><td><b>'+esc(o.l)+'</b> '+esc(o.ln.replace(/^\d+\s*-\s*/,''))+'</td><td class="num">'+prog+'</td><td class="num">'+real+'</td><td class="num">'+and+'</td><td class="num">'+(nini?'<b class="dif">'+nini+'</b>':0)+'</td><td class="num">'+(nc?'<b class="dif">'+nc+'</b>':0)+'</td><td class="num">'+(tcs[o.l]||0)+'</td><td class="num">'+k1(kp)+'</td><td class="num">'+k1(kr)+'</td><td class="num"><span class="pc '+(kpc>=97?'ok':kpc>=90?'warn':'bad')+'">'+kpc+'%</span></td><td class="num"><span class="pc '+(pct>=97?'ok':pct>=90?'warn':'bad')+'">'+pct+'%</span></td></tr>';
+    if(aberta===o.l) h+='<tr class="det"><td colspan="11"><table><thead><tr><th>Tabela</th><th>Viagem</th><th>Sentido</th><th>Trajeto</th><th>Início prev./real</th><th>Fim prev./real</th><th>Carro prev./real</th><th>Motorista</th><th>Km prog./rodado</th><th>Pontos</th><th>Situação</th></tr></thead><tbody>'+
       v.slice().sort((a,b)=>a.ip-b.ip).map(x=>{ const s=situacao(x,agora), troca=x.cp&&x.cr&&x.cp!==x.cr;
         return '<tr><td>'+esc(x.s)+'</td><td>'+esc(x.v)+'</td><td>'+esc(x.sn)+'</td><td>'+esc(x.tr)+'<br><small style="color:#5b6b7a">'+esc(x.pi)+' → '+esc(x.pf)+'</small></td><td>'+hm(x.ip)+' / '+(x.ir?hm(x.ir):'—')+'</td><td>'+hm(x.fp)+' / '+(x.fr?hm(x.fr):'—')+'</td>'+
-          '<td'+(troca?' class="dif"':'')+'>'+esc(x.cp||'—')+' / '+esc(x.cr||'—')+'</td><td>'+esc(x.mo||'—')+(x.mm?' <small>('+esc(x.mm)+')</small>':'')+'</td><td>'+(x.kp!=null?x.kp:'—')+' / '+(x.kr!=null?x.kr:'—')+'</td><td>'+(x.pts!=null?x.pts+'%':'—')+'</td><td><span class="chip '+s[0]+'">'+s[1]+'</span>'+(x.ju?'<br><small>'+esc(x.ju)+'</small>':'')+'</td></tr>'; }).join('')+'</tbody></table></td></tr>';
-    return h; }).join('')||'<tr><td colspan="8" class="vazio">Sem viagens no relatório de hoje.</td></tr>';
+          '<td'+(troca?' class="dif"':'')+'>'+esc(x.cp||'—')+' / '+esc(x.cr||'—')+'</td><td>'+esc(x.mo||'—')+(x.mm?' <small>('+esc(x.mm)+')</small>':'')+'</td><td'+(x.fr&&x.kp&&x.kr!=null&&x.kr<0.9*x.kp?' class="dif"':'')+'>'+(x.kp!=null?x.kp:'—')+' / '+(x.kr!=null?x.kr:'—')+'</td><td>'+(x.pts!=null?x.pts+'%':'—')+'</td><td><span class="chip '+s[0]+'">'+s[1]+'</span>'+(x.ju?'<br><small>'+esc(x.ju)+'</small>':'')+'</td></tr>'; }).join('')+'</tbody></table></td></tr>';
+    return h; }).join('')||'<tr><td colspan="11" class="vazio">Sem viagens no relatório de hoje.</td></tr>';
   $('#tLinhas').querySelectorAll('tr.lin').forEach(tr=>tr.onclick=()=>{ aberta=aberta===tr.dataset.l?null:tr.dataset.l; tabela(); }); }
 $('#filtro').oninput=e=>{ filtro=e.target.value; tabela(); };
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&SENHA) busca(); });
