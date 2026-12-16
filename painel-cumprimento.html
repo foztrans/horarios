@@ -799,7 +799,7 @@ window.__RT_URL__="https://onibus-foz.alexandre-foztrans.workers.dev/";
 <script>
 (function(){
 const $=s=>document.querySelector(s), esc=t=>String(t==null?'':t).replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]));
-const URL_W=window.__RT_URL__, ATUALIZA=60000;
+const URL_W=window.__RT_URL__, ATUALIZA=60000, ATUALIZA_CARROS=15000;
 // Link para abrir a viagem no ITS (deixe vazio para esconder o botão). Marcadores: {linha} {linha4} (com zeros, 0120) {tabela} {viagem} {data} (2026-12-16) {dataBR} (16/12/2026) {prefixo}
 const ITS_VIAGEM='';
 const hm=ms=>{ if(!ms) return '—'; const d=new Date(ms-3*3600e3); return String(d.getUTCHours()).padStart(2,'0')+':'+String(d.getUTCMinutes()).padStart(2,'0'); };
@@ -821,10 +821,21 @@ function bip(){ if(!som||!ac) return; try{ [0,0.28,0.56].forEach((t,i)=>{ const 
 // ── busca no Cloudflare ──
 function busca(primeira){ clearTimeout(timer); if(!SENHA){ $('#login').hidden=false; return; }
   fetch(URL_W+'?cumprimento=1',{headers:{'X-Senha':SENHA},cache:'no-store'}).then(r=>{ if(r.status===403) throw 'senha'; return r.json(); })
-    .then(j=>{ $('#login').hidden=true; $('#lErro').hidden=true; DADOS=j; desenha(); if(j.erro){ $('#st').textContent=j.erro; $('#st').className='erro'; } else { $('#st').textContent='Atualizado às '+hm(j.t*1000)+' · a cada 1 min'; $('#st').className=''; } })
+    .then(j=>{ $('#login').hidden=true; $('#lErro').hidden=true; DADOS=j; desenha(); if(j.erro){ $('#st').textContent=j.erro; $('#st').className='erro'; } else { $('#st').textContent='Viagens às '+hm(j.t*1000)+' (a cada 1 min) · ônibus às '+hms(Date.now())+' (a cada 15 s)'; $('#st').className=''; } })
     .catch(e=>{ if(e==='senha'){ ls.del('painel_senha'); SENHA=''; $('#login').hidden=false; $('#lErro').textContent='Senha incorreta.'; $('#lErro').hidden=false; return; }
       $('#st').textContent='Sem resposta do servidor. Tentando de novo…'; $('#st').className='erro'; })
     .finally(()=>{ if(SENHA) timer=setTimeout(busca,ATUALIZA); }); }
+
+// posições dos ônibus a cada 15 s (só o mapa; o relatório de viagens continua a cada 1 min)
+const hms=ms=>{ const d=new Date(ms-3*3600e3); return [d.getUTCHours(),d.getUTCMinutes(),d.getUTCSeconds()].map(n=>String(n).padStart(2,'0')).join(':'); };
+let timerC=null;
+function buscaCarros(){ clearTimeout(timerC); if(!SENHA||!DADOS||document.hidden){ timerC=setTimeout(buscaCarros,ATUALIZA_CARROS); return; }
+  fetch(URL_W+'?cumprimento=1&carros=1',{headers:{'X-Senha':SENHA},cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{ if(!j||!Array.isArray(j.carros)||!DADOS) return;
+    DADOS.carros=j.carros; carros(); if(vgSel&&!$('#vg').hidden) verViagem(vgSel[0],vgSel[1],vgSel[2],true);
+    if(!DADOS.erro){ $('#st').textContent='Viagens às '+hm(DADOS.t*1000)+' (a cada 1 min) · ônibus às '+hms(Date.now())+' (a cada 15 s)'; $('#st').className=''; } })
+    .catch(()=>{}).finally(()=>{ timerC=setTimeout(buscaCarros,ATUALIZA_CARROS); }); }
+timerC=setTimeout(buscaCarros,ATUALIZA_CARROS);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) buscaCarros(); });
 
 // ── situação de cada viagem ──
 function situacao(x,agora){ if(x.nc) return ['bad','Não cumprida']; if(x.pc) return ['warn','Parcial'];
@@ -942,7 +953,7 @@ function fracDe(sh,pt,fEsp){ const P=sh.p, c=acum(sh), T=c[c.length-1]||1, cand=
   for(let i=1;i<P.length;i++){ const ax=(P[i-1][1]-pt[1])*KX, ay=(P[i-1][0]-pt[0])*KY, dx=(P[i][1]-P[i-1][1])*KX, dy=(P[i][0]-P[i-1][0])*KY, l2=dx*dx+dy*dy;
     let t=l2?-(ax*dx+ay*dy)/l2:0; t=Math.max(0,Math.min(1,t)); const d=Math.hypot(ax+t*dx,ay+t*dy); if(d<best) best=d; cand.push([d,(c[i-1]+t*(c[i]-c[i-1]))/T]); }
   const ok=cand.filter(q=>q[0]<=Math.max(60,best+25)); ok.sort((a,b)=>Math.abs(a[1]-fEsp)-Math.abs(b[1]-fEsp)); return ok.length?{d:ok[0][0],f:ok[0][1]}:null; }
-function programado(x,agora){ if(!x.ip||!x.fp||x.fp<=x.ip||agora<x.ip||agora>x.fp||x.fr) return null; const sh=trajetoDe(x); if(!sh||!sh.p||sh.p.length<2) return null;
+function programado(x){ const agora=Date.now(); if(!x.ip||!x.fp||x.fp<=x.ip||agora<x.ip||agora>x.fp||x.fr) return null; const sh=trajetoDe(x); if(!sh||!sh.p||sh.p.length<2) return null;
   const f=(agora-x.ip)/(x.fp-x.ip), r={sh,f,p:pontoEm(sh,f),dur:(x.fp-x.ip)/60e3};
   const c=x.cr&&x.ir&&((DADOS||{}).carros||[]).find(o=>o[0]===x.cr);
   if(c&&c[4]<=600){ const q=fracDe(sh,[c[1],c[2]],f); if(q&&q.d<=300){ r.fr=q.f; r.atraso=Math.round((f-q.f)*r.dur); r.c=c; } }
@@ -956,7 +967,7 @@ function itsLink(x){ if(!ITS_VIAGEM) return ''; const d=new Date((x.ip||Date.now
   return '<a class="its" href="'+esc(u)+'" target="_blank" rel="noopener">Abrir no ITS ↗</a>'; }
 let camProg=null;
 function desenhaProg(){ if(camProg){ camProg.remove(); camProg=null; } if(!map||!PROG||!MD) return; const j=DADOS||{}, agora=(j.t||Date.now()/1000)*1000, g=L.layerGroup();
-  (j.viagens||[]).forEach(x=>{ if(FSEL&&!filtroV(x,agora)) return; const r=programado(x,agora); if(!r) return; const cor=progCor(x,r);
+  (j.viagens||[]).forEach(x=>{ if(FSEL&&!filtroV(x,agora)) return; const r=programado(x); if(!r) return; const cor=progCor(x,r);
     const m=L.marker(r.p,{icon:L.divIcon({className:'pg',html:'<span style="color:'+cor+'">'+esc(x.l)+'</span>',iconSize:null,iconAnchor:[14,9]}),zIndexOffset:-200});
     m.bindPopup('<b>Linha '+esc(x.l)+' · tabela '+esc(x.s)+' · viagem '+esc(x.v)+'</b> ('+esc(x.sn||'')+')<br>'+progTxt(x,r)+'<br><a href="#" class="pf" data-vgl="'+esc(x.l)+'|'+esc(x.s)+'|'+esc(x.v)+'">Ver a viagem</a>'); g.addLayer(m);
     if(r.c&&Math.abs(r.atraso)>3) g.addLayer(L.polyline([r.p,[r.c[1],r.c[2]]],{color:cor,weight:2,dashArray:'5 5',opacity:.8})); });
@@ -968,7 +979,7 @@ let map=null, camada=null;
 function iniciaMapa(){ if(map||!window.L) return; map=L.map('mapa').setView([-25.53,-54.56],12);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map); }
 let mk={};
-function carros(){ iniciaMapa(); if(!map) return; if(camada) camada.remove(); mk={}; const j=DADOS||{}, vs=j.viagens||[], al=(j._al||j.alertas||[]).filter(a=>a.tipo!=='nc'&&a.tipo!=='pc'&&a.nivel!=='baixa'&&!a.andando), g=L.layerGroup();
+function carros(){ iniciaMapa(); if(!map) return; const aberto=Object.keys(mk).find(k=>mk[k].isPopupOpen&&mk[k].isPopupOpen()); if(camada) camada.remove(); mk={}; const j=DADOS||{}, vs=j.viagens||[], al=(j._al||j.alertas||[]).filter(a=>a.tipo!=='nc'&&a.tipo!=='pc'&&a.nivel!=='baixa'&&!a.andando), g=L.layerGroup();
   const emViagem={}; vs.forEach(x=>{ if(x.ir&&!x.fr&&x.cr) emViagem[x.cr]=x; });
   // descumprimento do dia (não cumprida ou parcial) por carro: laranja no mapa
   const desc={}; vs.forEach(x=>{ if(!x.nc&&!x.pc) return; const p=x.nc?(x.cr||x.cp):x.cr; if(!p) return; (desc[p]=desc[p]||[]).push(x); }); const comAl={}; al.filter(a=>!ok.has(a.id)&&a.carro).forEach(a=>{ comAl[a.carro]=a; });
@@ -980,7 +991,7 @@ function carros(){ iniciaMapa(); if(!map) return; if(camada) camada.remove(); mk
     m.bindPopup('<b>Carro '+esc(p)+'</b><br>'+(c[3]?'Linha '+esc(c[3]):'Sem linha')+(c[6]?' · turno fechado':'')+'<br>Posição de '+(c[4]<90?c[4]+' s':Math.round(c[4]/60)+' min')+' atrás · '+c[5]+' km/h'+
       (v?'<br>Viagem '+esc(v.v)+' da tabela '+esc(v.s)+' ('+esc(v.sn)+', início '+hm(v.ir)+', fim previsto '+hm(v.fp)+')':'')+(d?'<br><b style="color:#ea580c">Descumprimento hoje:</b> '+d.map(x=>'<a href="#" class="pf" data-vgl="'+esc(x.l)+'|'+esc(x.s)+'|'+esc(x.v)+'">linha '+esc(x.l)+' tab. '+esc(x.s)+' viag. '+esc(x.v)+' '+hm(x.ip)+'</a> ('+(x.nc?'não cumprida':'parcial'+(x.pts!=null?' '+x.pts+'%':''))+')').join('; '):'')+(p1?'<br><b style="color:#7c3aed">Parado no mesmo lugar há '+Math.floor(p1/60)+' h '+(p1%60)+' min</b>':'')+(a?'<br><b style="color:#c62828">'+esc(a.txt)+'</b>':''));
     mk[p]=m; if(v) m.on('click',()=>verViagem(v.l,v.s,v.v,true)); else if(d){ const u=d.slice().sort((a,b)=>b.ip-a.ip)[0]; m.on('click',()=>verViagem(u.l,u.s,u.v,true)); }
-    g.addLayer(m); }); camada=g.addTo(map); if(foco&&mk[foco]) mk[foco].openPopup(); const ck=$('#chkProg'); if(ck) ck.checked=PROG; desenhaProg();
+    g.addLayer(m); }); camada=g.addTo(map); if(aberto&&mk[aberto]) mk[aberto].openPopup(); else if(foco&&mk[foco]) mk[foco].openPopup(); const ck=$('#chkProg'); if(ck) ck.checked=PROG; desenhaProg();
   if(enquadrar){ enquadrar=false; const ll=Object.values(mk).map(m=>m.getLatLng()); if(ll.length>1) map.fitBounds(L.latLngBounds(ll),{padding:[40,40],maxZoom:15}); else if(ll.length) map.setView(ll[0],15); } }
 // prefixo clicável em qualquer lugar do painel: centraliza o carro no mapa e abre o balão (e a viagem, se estiver em uma)
 let foco=null;
@@ -1014,8 +1025,9 @@ function tabela(){ if($('#fTab')) $('#fTab').innerHTML=FSEL?'mostrando só: <b>'
 // ── viagem do ITS no mapa: dados do relatório + trajeto (GTFS da mesma linha, mesmo horário de saída) + onde o carro está ──
 let MD=null, mdP=null, trajL=null, vgSel=null;
 function mapaDados(){ if(MD) return Promise.resolve(MD); if(mdP) return mdP; const ok=j=>!!(j&&j.linhas&&j.linhas.length);
-  try{ const t=ls.get('mapa_dados'); if(t){ const j=JSON.parse(t); if(ok(j)){ MD=j; return Promise.resolve(MD); } } }catch(e){}
-  mdP=fetch(URL_W+'?dados=1').then(r=>r.json()).then(j=>{ if(!ok(j)) throw 0; MD=j; return j; }).catch(()=>{ mdP=null; return null; }); return mdP; }
+  // trajetos do dia direto do servidor; a cópia guardada no navegador (do site) só entra se o servidor não responder
+  const copia=()=>{ try{ const t=ls.get('mapa_dados'); if(t){ const j=JSON.parse(t); if(ok(j)) return j; } }catch(e){} return null; };
+  mdP=fetch(URL_W+'?dados=1',{cache:'no-store'}).then(r=>r.json()).then(j=>{ if(!ok(j)) throw 0; MD=j; return j; }).catch(()=>{ const c=copia(); if(c){ MD=c; return c; } mdP=null; return null; }); return mdP; }
 const minDe=ms=>{ const d=new Date(ms-3*3600e3); return d.getUTCHours()*60+d.getUTCMinutes(); };
 function diaTipo(ms){ const d=new Date(ms-3*3600e3), h=d.getUTCHours(), n=new Date(d.getTime()-(h<3?864e5:0)), iso=n.toISOString().slice(0,10), f=((MD&&MD.feriados)||{})[iso];
   if(f==='DU'||f==='SAB'||f==='DOM') return f; const w=n.getUTCDay(); return w===0?'DOM':w===6?'SAB':'DU'; }
@@ -1046,8 +1058,8 @@ function verViagem(l,s,v,manter){ const j=DADOS||{}, x=(j.viagens||[]).find(o=>S
       nota.textContent='Trajeto em '+(x.nc?'laranja tracejado (viagem NÃO cumprida)':x.pc?'laranja (viagem cumprida só em parte'+(x.pts!=null?', '+x.pts+'% dos pontos':'')+')':'azul')+': o do GTFS da linha '+x.l+' que sai às '+hm(x.ip)+(sh.v?' ('+sh.v+')':'')+'.'; }
     else nota.textContent=MD?'Não achei no GTFS uma viagem da linha '+x.l+' saindo às '+hm(x.ip)+' — mostrando só o carro.':'Não consegui carregar os trajetos agora — mostrando só o carro.';
     if(carro){ g.addLayer(L.circleMarker([carro[1],carro[2]],{radius:16,color:'#f59e0b',weight:4,fill:false})); bb.push([carro[1],carro[2]]); }
-    const pr=programado(x,agora); $('#vgProg').innerHTML=pr?'<div class="perto">'+progTxt(x,pr)+' <small>(caixinha tracejada no mapa)</small></div>':'';
-    if(pr){ const cor=progCor(x,pr); g.addLayer(L.marker(pr.p,{icon:L.divIcon({className:'pg',html:'<span style="color:'+cor+'">PROGRAMADO '+hm(agora)+'</span>',iconSize:null,iconAnchor:[40,9]}),zIndexOffset:900})); bb.push(pr.p);
+    const pr=programado(x); $('#vgProg').innerHTML=pr?'<div class="perto">'+progTxt(x,pr)+' <small>(caixinha tracejada no mapa)</small></div>':'';
+    if(pr){ const cor=progCor(x,pr); g.addLayer(L.marker(pr.p,{icon:L.divIcon({className:'pg',html:'<span style="color:'+cor+'">PROGRAMADO '+hm(Date.now())+'</span>',iconSize:null,iconAnchor:[40,9]}),zIndexOffset:900})); bb.push(pr.p);
       if(pr.c) g.addLayer(L.polyline([pr.p,[pr.c[1],pr.c[2]]],{color:cor,weight:3,dashArray:'6 5'})); }
     const pt=carro?[carro[1],carro[2]]:(sh&&sh.p?sh.p[0]:null), ps=pt?proximos(pt,x.l,x.cr||x.cp,5):[];
     $('#vgPerto').innerHTML=ps.length?'<div class="perto"><b style="color:var(--ink)">Carros mais perto '+(carro?'do '+esc(carro[0]):'do início')+':</b><br>'+ps.map(o=>'<b'+(o.livre?' class="livre"':'')+'>'+pfLink(o.p)+'</b> '+kmTxt(o.d)+' — '+esc(o.st)).join('<br>')+'</div>':'';
