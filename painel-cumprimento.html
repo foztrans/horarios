@@ -831,7 +831,7 @@ const hms=ms=>{ const d=new Date(ms-3*3600e3); return [d.getUTCHours(),d.getUTCM
 let timerC=null;
 function buscaCarros(){ clearTimeout(timerC); if(!SENHA||!DADOS||document.hidden){ timerC=setTimeout(buscaCarros,ATUALIZA_CARROS); return; }
   fetch(URL_W+'?cumprimento=1&carros=1',{headers:{'X-Senha':SENHA},cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{ if(!j||!Array.isArray(j.carros)||!DADOS) return;
-    DADOS.carros=j.carros; carros(); if(vgSel&&!$('#vg').hidden) verViagem(vgSel[0],vgSel[1],vgSel[2],true);
+    DADOS.carros=j.carros; carros(); if(vgSel&&!$('#vg').hidden) verViagem(vgSel[0],vgSel[1],vgSel[2],true,vgSel[3]);
     if(!DADOS.erro){ $('#st').textContent='Viagens às '+hm(DADOS.t*1000)+' (a cada 1 min) · ônibus às '+hms(Date.now())+' (a cada 15 s)'; $('#st').className=''; } })
     .catch(()=>{}).finally(()=>{ timerC=setTimeout(buscaCarros,ATUALIZA_CARROS); }); }
 timerC=setTimeout(buscaCarros,ATUALIZA_CARROS);
@@ -940,7 +940,7 @@ function desenha(){ const j=DADOS||{}, vs=j.viagens||[], agora=(j.t||Date.now()/
   $('#alertas').querySelectorAll('[data-lin]').forEach(b=>b.onclick=()=>{ aberta=b.dataset.lin; tabela(); const tr=document.querySelector('tr.lin[data-l="'+CSS.escape(aberta)+'"]'); if(tr) tr.scrollIntoView({block:'center'}); });
   if(novos.length){ bip(); try{ if(window.Notification&&Notification.permission==='granted') new Notification('Cumprimento de viagens',{body:novos[0].txt}); }catch(e){} }
   al.forEach(a=>vistos.add(a.id)); ls.set('painel_alertas_vistos',JSON.stringify([...vistos].slice(-800)));
-  carros(); tabela(); if(vgSel&&!$('#vg').hidden) verViagem(vgSel[0],vgSel[1],vgSel[2],true); }
+  carros(); tabela(); if(vgSel&&!$('#vg').hidden) verViagem(vgSel[0],vgSel[1],vgSel[2],true,vgSel[3]); }
 
 // ── onde o ônibus deveria estar agora, pelo horário programado (início e fim previstos do ITS, velocidade constante no trajeto do GTFS) ──
 let PROG=ls.get('painel_prog')!=='0';
@@ -970,8 +970,8 @@ function desenhaProg(){ if(camProg){ camProg.remove(); camProg=null; } if(!map||
   (j.viagens||[]).forEach(x=>{ if(FSEL&&!filtroV(x,agora)) return; const r=programado(x); if(!r) return; const cor=progCor(x,r);
     const m=L.marker(r.p,{icon:L.divIcon({className:'pg',html:'<span style="color:'+cor+'">'+esc(x.l)+'</span>',iconSize:null,iconAnchor:[14,9]}),zIndexOffset:-200});
     // clique: abre a viagem e desenha o trajeto; passar o mouse: resumo do atraso
-    m.bindTooltip('<b>Linha '+esc(x.l)+' · tabela '+esc(x.s)+' · viagem '+esc(x.v)+'</b> ('+esc(x.sn||'')+')<br>'+progTxt(x,r)+'<br><small>Clique para ver o trajeto</small>',{direction:'top',offset:[0,-8]});
-    m.on('click',()=>verViagem(x.l,x.s,x.v)); g.addLayer(m);
+    m.bindTooltip('<b>Linha '+esc(x.l)+' · tabela '+esc(x.s)+' · viagem '+esc(x.v)+'</b> ('+esc(x.sn||'')+')<br>'+progTxt(x,r)+'<br><small>Clique para ver o caminho entre o ônibus e onde deveria estar</small>',{direction:'top',offset:[0,-8]});
+    m.on('click',()=>{ m.closeTooltip(); verViagem(x.l,x.s,x.v,false,true); }); g.addLayer(m);
     if(r.c&&Math.abs(r.atraso)>3) g.addLayer(L.polyline([r.p,[r.c[1],r.c[2]]],{color:cor,weight:2,dashArray:'5 5',opacity:.8})); });
   camProg=g.addTo(map); }
 document.addEventListener('change',e=>{ if(e.target&&e.target.id==='chkProg'){ PROG=e.target.checked; ls.set('painel_prog',PROG?'1':'0'); if(PROG&&!MD) mapaDados().then(()=>desenhaProg()); else desenhaProg(); } });
@@ -1039,8 +1039,8 @@ function trajetoDe(x){ if(!MD) return null; const l=(MD.linhas||[]).find(o=>norm
   pref.forEach((k,i)=>(dep[k]||[]).forEach(z=>{ const d=Math.min(Math.abs(z[0]-m),Math.abs(z[0]+1440-m),Math.abs(z[0]-1440-m))+i*0.5; if(d<bd){ bd=d; best=l.shapes[z[1]]; } }));
   return best; }
 function fechaViagem(){ vgSel=null; $('#vg').hidden=true; if(trajL){ trajL.remove(); trajL=null; } }
-function verViagem(l,s,v,manter){ const j=DADOS||{}, x=(j.viagens||[]).find(o=>String(o.l)===String(l)&&String(o.s)===String(s)&&String(o.v)===String(v));
-  if(!x){ alert('Essa viagem não está mais no relatório do ITS.'); return; } vgSel=[l,s,v]; iniciaMapa();
+function verViagem(l,s,v,manter,soTrecho){ const j=DADOS||{}, x=(j.viagens||[]).find(o=>String(o.l)===String(l)&&String(o.s)===String(s)&&String(o.v)===String(v));
+  if(!x){ alert('Essa viagem não está mais no relatório do ITS.'); return; } vgSel=[l,s,v,!!soTrecho]; iniciaMapa();
   const agora=(j.t||Date.now()/1000)*1000, st=situacao(x,agora), troca=x.cp&&x.cr&&x.cp!==x.cr, carro=(j.carros||[]).find(c=>c[0]===(x.cr||x.cp));
   const box=$('#vg'); box.hidden=false;
   box.innerHTML='<button class="x" type="button" title="Fechar">×</button><h3>Linha '+esc(x.l)+' · tabela '+esc(x.s)+' · viagem '+esc(x.v)+'</h3>'+
@@ -1052,8 +1052,23 @@ function verViagem(l,s,v,manter){ const j=DADOS||{}, x=(j.viagens||[]).find(o=>S
     (carro?'<dt>GPS</dt><dd>'+(carro[4]<90?carro[4]+' s':Math.round(carro[4]/60)+' min')+' atrás · '+carro[5]+' km/h'+(carro[3]?' · logado na '+esc(carro[3]):'')+'</dd>':'')+'</dl>'+
     itsLink(x)+'<div id="vgProg"></div><div id="vgPerto"></div><div class="nota" id="vgNota">Carregando o trajeto…</div>';
   box.querySelector('.x').onclick=fechaViagem;
-  mapaDados().then(()=>{ if(!vgSel||vgSel.join('|')!==[l,s,v].join('|')) return; if(trajL){ trajL.remove(); trajL=null; }
+  mapaDados().then(()=>{ if(!vgSel||vgSel.slice(0,3).join('|')!==[l,s,v].join('|')) return; if(trajL){ trajL.remove(); trajL=null; }
     const sh=trajetoDe(x), g=L.layerGroup(), nota=$('#vgNota'); let bb=[];
+    const pr0=soTrecho?programado(x):null;
+    if(pr0&&(pr0.fr!=null||!x.ir)){ // só o pedaço do trajeto entre onde o ônibus está e onde deveria estar
+      const fa=pr0.fr!=null?pr0.fr:0, a0=Math.min(fa,pr0.f), b0=Math.max(fa,pr0.f), P=sh.p, c=acum(sh), T=c[c.length-1]||1, tr=[pontoEm(sh,a0)];
+      for(let i=0;i<P.length;i++){ const q=c[i]/T; if(q>a0&&q<b0) tr.push(P[i]); } tr.push(pontoEm(sh,b0));
+      const cor=progCor(x,pr0), km=((b0-a0)*T/1000).toLocaleString('pt-BR',{maximumFractionDigits:1});
+      g.addLayer(L.polyline(sh.p,{color:'#94a3b8',weight:3,opacity:.35}));
+      g.addLayer(L.polyline(tr,{color:'#fff',weight:10,opacity:.95})); g.addLayer(L.polyline(tr,{color:cor,weight:6}));
+      g.addLayer(L.marker(pontoEm(sh,pr0.f),{icon:L.divIcon({className:'pg',html:'<span style="color:'+cor+'">DEVERIA ESTAR AQUI · '+hm(Date.now())+'</span>',iconSize:null,iconAnchor:[60,22]}),zIndexOffset:900}));
+      if(pr0.c) g.addLayer(L.circleMarker([pr0.c[1],pr0.c[2]],{radius:16,color:'#f59e0b',weight:4,fill:false}));
+      else g.addLayer(L.marker(sh.p[0],{icon:L.divIcon({className:'pto',html:'<span style="background:#0b6b3a">INÍCIO '+hm(x.ip)+'</span>',iconSize:null,iconAnchor:[10,12]})}));
+      $('#vgProg').innerHTML='<div class="perto">'+progTxt(x,pr0)+'<br><b>Diferença: '+km+' km de trajeto</b> '+(pr0.c?'entre o carro '+esc(pr0.c[0])+' e onde deveria estar.':'entre o início e onde deveria estar (ainda não saiu).')+' <a href="#" data-todo="1">ver o trajeto inteiro</a></div>';
+      const lk=$('#vgProg [data-todo]'); if(lk) lk.onclick=e=>{ e.preventDefault(); verViagem(l,s,v,false,false); };
+      nota.textContent='Em cor: o pedaço do trajeto que separa o ônibus de onde ele deveria estar agora. Cinza claro: o resto do trajeto.';
+      const pts=$('#vgPerto'); if(pts) pts.innerHTML='';
+      trajL=g.addTo(map); if(!manter) map.fitBounds(L.latLngBounds(tr.concat(pr0.c?[[pr0.c[1],pr0.c[2]]]:[])),{paddingTopLeft:[60,60],paddingBottomRight:[Math.min(420,($('#vg').offsetWidth||0)+40),60],maxZoom:17}); return; }
     if(sh&&sh.p&&sh.p.length>1){ g.addLayer(L.polyline(sh.p,{color:'#fff',weight:9,opacity:.95})); g.addLayer(L.polyline(sh.p,{color:(x.nc||x.pc)?'#ea580c':'#1d4ed8',weight:5,dashArray:x.nc?'10 7':null}));
       g.addLayer(L.marker(sh.p[0],{icon:L.divIcon({className:'pto',html:'<span style="background:#0b6b3a">INÍCIO '+hm(x.ip)+'</span>',iconSize:null,iconAnchor:[10,12]})}));
       g.addLayer(L.marker(sh.p[sh.p.length-1],{icon:L.divIcon({className:'pto',html:'<span style="background:#b91c1c">FIM '+hm(x.fp)+'</span>',iconSize:null,iconAnchor:[10,12]})})); bb=sh.p.slice();
